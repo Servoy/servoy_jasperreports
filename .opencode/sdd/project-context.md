@@ -12,7 +12,7 @@ bundle (no MANIFEST/Require-Bundle, no Tycho).
 | Java version | 21 (`maven.compiler.release`) |
 | Build system | Maven (`./mvnw`, wrapper 3.9.9), packaging `jar` + `maven-assembly-plugin` zip |
 | Project type | Eclipse Java project with m2e nature, output folder `target/classes` |
-| Source encoding | ISO-8859-1 (`project.build.sourceEncoding`); keep new source files ASCII only |
+| Source encoding | UTF-8 (`project.build.sourceEncoding` and `.settings/org.eclipse.core.resources.prefs`) |
 | JasperReports | 7.0.8 from Maven Central (`jasperreports-javaflow` replaces the standard core jar; `-pdf`, `-json`, `-excel-poi` + runtime extensions jaxen, jdt, groovy, barbecue, barcode4j, charts, functions) |
 | Servoy dependencies | `servoy_shared`, `servoy_smart_client`, `org.eclipse.dltk.javascript.rhino` from `https://developer.servoy.com/mvn_repository/`, scope `provided`, version property `servoy.version` |
 | Test framework | JUnit 5 + Mockito (mockito-junit-jupiter), surefire |
@@ -92,7 +92,7 @@ tools; use `./mvnw` for the full build and the tests.
 - Java 21 language level, but keep the style of the surrounding code.
 - Log through Servoy's `com.servoy.j2db.util.Debug` (`Debug.trace/log/error`), not `System.out`.
   (Some old code uses `System.err`; do not add more.)
-- Source files are ISO-8859-1: do not introduce non-ASCII characters (use `\u` escapes).
+- Source files are UTF-8.
 - The scripting API is public surface for Servoy solutions. Do not change signatures of
   public methods of `JasperReportsProvider` or the constants classes without a
   deprecation path; update the matching entry in `servoy-extension.xml` when you add or change

@@ -52,8 +52,7 @@ Servoy plugin APIs (`IClientPlugin`, `IServerPlugin`, `IScriptable`, ...) live i
   prints a Markdown summary. CI uploads `jacoco.xml` to the Jenkins coverage job.
 - **Java level:** 21. Dependency changes go in `pom.xml` only; the zip excludes jars that Servoy
   core or other Servoy plugins already ship (see `src/main/assembly/zip.xml`).
-- **Encoding:** sources are ISO-8859-1 (`project.build.sourceEncoding`). Do not add non-ASCII
-  characters (use `\uXXXX` escapes).
+- **Encoding:** all files are UTF-8 (`project.build.sourceEncoding` and the Eclipse project setting).
 
 ---
 
@@ -103,8 +102,7 @@ desync the editor, JDT model and undo history).
 
 The built-in `edit`/`write` are acceptable only for files outside the Java source tree, such as
 `AGENTS.md`, `README.md`, `pom.xml`, `opencode.json`, `.opencode/**`, `.github/**`, `install.txt`, `upgrade.txt`.
-The 25 source files are ISO-8859-1: when editing, make sure Eclipse keeps that encoding and do
-not rewrite whole files.
+Do not rewrite whole source files for small changes.
 
 ---
 

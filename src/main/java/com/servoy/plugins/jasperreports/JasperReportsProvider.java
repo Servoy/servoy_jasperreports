@@ -2,7 +2,7 @@
  * ============================================================================ GNU Lesser General Public License
  * ============================================================================
  * 
- * Servoy - Smart Technology For Smart Clients. Copyright � 1997-2012 Servoy BV http://www.servoy.com
+ * Servoy - Smart Technology For Smart Clients. Copyright (C) 1997-2012 Servoy BV http://www.servoy.com
  * 
  * This library is free software; you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License as published by the Free
  * Software Foundation; either version 2.1 of the License, or (at your option) any later version.
