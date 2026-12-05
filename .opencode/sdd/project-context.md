@@ -48,7 +48,7 @@ servoy_jasperreports/
   src/main/assembly/zip.xml             layout of the installable plugin zip
   src/test/java/                        JUnit 5 + Mockito tests (same package as the class under test)
   packages/                             sample reports
-  install.txt, upgrade.txt              docs, copied into the zip
+  install.txt, upgrade.txt              legacy docs (not packaged)
   .github/                              workflow + jacoco-summary.py
   target/, bin/                         generated, git-ignored
 ```
@@ -62,8 +62,10 @@ servoy_jasperreports/
 | `./mvnw -B test -Dtest=ClassName -Djacoco.skip=true` | one test class |
 | `python3 .github/scripts/jacoco-summary.py` | Markdown coverage summary from `target/site/jacoco/jacoco.xml` |
 
-The zip contains `lib/servoy_jasperreports.jar` (the plugin) and `lib/servoy_jasperreports/*.jar`
-(runtime dependencies), plus `install.txt` and `upgrade.txt`. It excludes the jars that Servoy
+The zip contains `servoy_jasperreports.jar` (the plugin) and `servoy_jasperreports/*.jar` (runtime
+dependencies) at its root, the same layout as the released zips; it is unzipped into
+`application_server/plugins/`. Released zips are additionally **signed** (every jar carries
+`SERVOYCL.SF/RSA`); the Maven build does not sign. It excludes the jars that Servoy
 core or other Servoy plugins already ship (commons-*, jackson, log4j-api, slf4j, openpdf, poi,
 metadata-extractor, ...) and the standard `jasperreports` core jar (the javaflow variant is used).
 The exclude list lives in `src/main/assembly/zip.xml` and replaces the old Ant `delete` list.

@@ -11,7 +11,7 @@
   <dependencySets>
     <!-- the plugin jar itself -->
     <dependencySet>
-      <outputDirectory>lib</outputDirectory>
+      <outputDirectory>/</outputDirectory>
       <useProjectArtifact>true</useProjectArtifact>
       <unpack>false</unpack>
       <outputFileNameMapping>servoy_jasperreports.jar</outputFileNameMapping>
@@ -21,7 +21,7 @@
     </dependencySet>
     <!-- the Jasper dependencies; provided scope (Servoy jars) is not included -->
     <dependencySet>
-      <outputDirectory>lib/servoy_jasperreports</outputDirectory>
+      <outputDirectory>servoy_jasperreports</outputDirectory>
       <useProjectArtifact>false</useProjectArtifact>
       <unpack>false</unpack>
       <scope>runtime</scope>
@@ -57,14 +57,4 @@
     </dependencySet>
   </dependencySets>
 
-  <files>
-    <file>
-      <source>install.txt</source>
-      <outputDirectory>/</outputDirectory>
-    </file>
-    <file>
-      <source>upgrade.txt</source>
-      <outputDirectory>/</outputDirectory>
-    </file>
-  </files>
 </assembly>

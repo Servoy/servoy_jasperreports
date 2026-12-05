@@ -14,7 +14,7 @@ Java 21 source/target.
 | `src/main/java/com/servoy/plugins/jasperreports/` | All plugin sources (+ `servoy-extension.xml` scripting docs, images) |
 | `src/main/java/.../jasperreports/bean/` | Servoy bean (`JasperReportsServoyViewer` + BeanInfo) |
 | `src/main/resources/META-INF/services/` | `com.servoy.j2db.plugins.IPlugin` (client + server plugin classes) |
-| `src/main/assembly/zip.xml` | Assembly of the installable plugin zip (`lib/servoy_jasperreports.jar` + `lib/servoy_jasperreports/*`) |
+| `src/main/assembly/zip.xml` | Assembly of the installable plugin zip (`servoy_jasperreports.jar` + `servoy_jasperreports/*`, same layout as the released zips; unzip into `application_server/plugins/`) |
 | `src/test/java/` | JUnit 5 + Mockito tests |
 | `pom.xml`, `mvnw`, `mvnw.cmd` | Maven build and wrapper (Servoy and JasperReports come from Maven, no jars in git) |
 | `.github/workflows/maven.yml` | CI: build, JaCoCo summary, upload to Jenkins coverage job, nightly prerelease |
