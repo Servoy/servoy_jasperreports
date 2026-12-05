@@ -103,6 +103,24 @@ class JasperReportsServerReportTest
 	}
 
 	@Test
+	void absolutePathInsideReportsDirectoryKeepsWorking() throws Exception
+	{
+		// solutions often pass the full path of a report that is in the reports directory
+		String full = new File(reports, TestSupport.REPORT).getAbsolutePath();
+		assertEquals("simple", server.getJasperReport("c", full, null).getName());
+		// also when the client has set a relative reports directory
+		assertEquals("simple", server.getJasperReport("c", full, "sub").getName());
+		assertTrue(server.jasperCompile("c", full, new File(reports, "sub/full.jasper").getAbsolutePath(), null));
+		assertTrue(new File(reports, "sub/full.jasper").isFile());
+		assertEquals("simple", server.loadReport("c", full).getName());
+
+		String data = new File(reports, "sub/full.bin").getAbsolutePath();
+		assertTrue(server.writeFile("c", data, new byte[] { 9 }, null));
+		assertArrayEquals(new byte[] { 9 }, server.readFile("c", data, "sub"));
+		assertTrue(server.deleteFile("c", data, null));
+	}
+
+	@Test
 	void getJasperReportErrors() throws Exception
 	{
 		assertThrows(IllegalArgumentException.class, () -> server.getJasperReport("c", null, null));

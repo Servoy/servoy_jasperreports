@@ -85,6 +85,32 @@ class ReportPathsTest
 	}
 
 	@Test
+	void absoluteNameInsideRootButOutsideBaseIsAccepted() throws Exception
+	{
+		// base is a client set sub directory, root is the server reports directory
+		File sub = Files.createDirectories(reports.toPath().resolve("sub")).toFile();
+		File other = new File(reports, "other/r.jrxml");
+		assertEquals(other.getCanonicalFile(), ReportPaths.resolveInside(sub.getPath(), other.getAbsolutePath(), reports.getPath()));
+		// relative names still have to stay in the base directory
+		assertThrows(SecurityException.class, () -> ReportPaths.resolveInside(sub.getPath(), "../other/r.jrxml", reports.getPath()));
+	}
+
+	@Test
+	void absoluteNameOutsideRootIsRejected()
+	{
+		String outside = tmp.resolve("reports_evil").resolve("x.jrxml").toFile().getAbsolutePath();
+		if (!outside.startsWith("/"))
+		{
+			assertThrows(SecurityException.class, () -> ReportPaths.resolveInside(reports.getPath(), outside, reports.getPath()));
+		}
+		String traversal = reports.getAbsolutePath() + File.separator + ".." + File.separator + "reports_evil" + File.separator + "x.jrxml";
+		if (!traversal.startsWith("/"))
+		{
+			assertThrows(SecurityException.class, () -> ReportPaths.resolveInside(reports.getPath(), traversal, reports.getPath()));
+		}
+	}
+
+	@Test
 	void nullArgumentsAreRejected()
 	{
 		assertThrows(SecurityException.class, () -> ReportPaths.resolveInside(null, "a"));

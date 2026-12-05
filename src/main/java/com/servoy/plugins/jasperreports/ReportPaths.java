@@ -47,31 +47,48 @@ public final class ReportPaths
 	}
 
 	/**
-	 * Resolve a client supplied name inside a base directory.
-	 * 
-	 * A relative name is resolved against the base directory. An absolute name is accepted only when it points
-	 * inside the base directory. A name that starts with a separator but is not inside the base directory
-	 * (like "/subdir/report.jrxml", as used in the documentation samples) is taken relative to the base directory.
-	 * 
-	 * @param baseDir the server side directory the name must stay in
-	 * @param name the client supplied name
-	 * 
-	 * @return the canonical file inside baseDir
-	 * 
-	 * @throws IOException when the paths cannot be canonicalized
-	 * @throws SecurityException when the name resolves to a location outside baseDir
+	 * Resolve a client supplied name inside a base directory; same as {@link #resolveInside(String, String, String)}
+	 * with the base directory as the root for absolute names.
 	 */
 	public static File resolveInside(String baseDir, String name) throws IOException
+	{
+		return resolveInside(baseDir, name, baseDir);
+	}
+
+	/**
+	 * Resolve a client supplied name inside a base directory.
+	 * 
+	 * <ul>
+	 * <li>A relative name is resolved against the base directory and must stay inside it.</li>
+	 * <li>An absolute name is accepted when it lies inside the root directory (typically the server side reports
+	 * directory, while the base directory can be a client set sub directory of it). This keeps solutions working
+	 * that pass the full path of a report that is in the reports directory.</li>
+	 * <li>A name that starts with a separator but is not inside the root directory (like "/subdir/report.jrxml", as
+	 * used in the documentation samples) is taken relative to the base directory.</li>
+	 * </ul>
+	 * Everything else is refused.
+	 * 
+	 * @param baseDir the directory relative names are resolved against and must stay in
+	 * @param name the client supplied name
+	 * @param absoluteRoot the directory absolute names must be inside of; null means the base directory
+	 * 
+	 * @return the canonical file
+	 * 
+	 * @throws IOException when the paths cannot be canonicalized
+	 * @throws SecurityException when the name resolves to a location outside the allowed directory
+	 */
+	public static File resolveInside(String baseDir, String name, String absoluteRoot) throws IOException
 	{
 		if (baseDir == null) throw new SecurityException("No base directory configured");
 		if (name == null) throw new SecurityException("No file name given");
 
 		Path base = new File(baseDir).getCanonicalFile().toPath().normalize();
+		Path root = absoluteRoot == null ? base : new File(absoluteRoot).getCanonicalFile().toPath().normalize();
 		File candidate = new File(name);
 		if (candidate.isAbsolute())
 		{
 			Path absolute = candidate.getCanonicalFile().toPath().normalize();
-			if (absolute.startsWith(base)) return absolute.toFile();
+			if (absolute.startsWith(root)) return absolute.toFile();
 			if (!startsWithSeparator(name)) throw new SecurityException("'" + name + "' is not inside the allowed directory");
 		}
 		// the check is done on the normalized canonical path, so ".." and links can not escape the base directory

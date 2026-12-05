@@ -1190,14 +1190,14 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 * 
 	 * @sample
 	 * // Compile the .jrxml jasper report file to a .jasper file. The name of the compiled file is given by the report name 
-	 * // The report name as an absolute path. Results the compiled c:\\temp\\samplereport.jasper file. 
-	 * var success = plugins.jasperReports.compileReport('c:\\\\temp\\\\samplereport.jrxml'); 
+	 * // The report name as an absolute path; it must be inside the reports directory of the server. Results the compiled samplereport.jasper file next to it. 
+	 * var success = plugins.jasperReports.compileReport('c:\\\\servoy\\\\application_server\\\\server\\\\reports\\\\samplereport.jrxml'); 
 	 * // The report name as a relative path. The file will be searched relative to the ReportDirectory. 
 	 * var success = plugins.jasperReports.compileReport('myCustomerReport1.jrxml'); 
 	 * var success = plugins.jasperReports.compileReport( '\\\\subdir\\\\myCustomerReport2.jrxml'); 
 	 * // To specify a different destination file than the original filaname, the second parameter can be incouded. 
-	 * // If it is relative, the file will be created relative to the ReportDirectory. 
-	 * var success = plugins.jasperReports.compileReport('c:\\\\temp\\\\samplereport.jrxml', 'd:\\\\temp2\\\\destreport.jasper');
+	 * // If it is relative, the file will be created relative to the ReportDirectory; an absolute destination must be inside the reports directory as well. 
+	 * var success = plugins.jasperReports.compileReport('samplereport.jrxml', '\\\\compiled\\\\destreport.jasper');
 	 * 
 	 * @param report the .jrxml jasper report file
 	 * 

@@ -133,10 +133,11 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 		String jasperDirectory = JasperReportRunner.adjustFileUnix(repdir);
 		report = JasperReportRunner.adjustFileUnix(report);
 
-		// the report must be inside the report directory
+		// the report must be inside the report directory; relative names are resolved against the (client set) report
+		// directory, absolute names are allowed when they point inside the server side report directory
 		File reportSource;
 		try {
-			reportSource = ReportPaths.resolveInside(jasperDirectory, report);
+			reportSource = ReportPaths.resolveInside(jasperDirectory, report, getReportDirectory());
 		} catch (SecurityException e) {
 			throw new IllegalArgumentException("No jasperReport " + report + " has been found or loaded in directory " + jasperDirectory);
 		}
@@ -252,7 +253,7 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 		// the report must be inside the report directory
 		File reportFile;
 		try {
-			reportFile = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(report));
+			reportFile = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(report), getReportDirectory());
 		} catch (SecurityException e) {
 			throw new IllegalArgumentException("No jasperReport " + report + " has been found or loaded");
 		}
@@ -265,7 +266,7 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 				// the destination must be inside the report directory as well
 				File destinationFile;
 				try {
-					destinationFile = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(destination));
+					destinationFile = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(destination), getReportDirectory());
 				} catch (SecurityException e) {
 					throw new IllegalArgumentException("Writing to " + destination + " is not allowed");
 				}
@@ -293,7 +294,7 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 
 		File file;
 		try {
-			file = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(filenm));
+			file = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(filenm), getReportDirectory());
 		} catch (SecurityException e) {
 			throw new IllegalArgumentException("Jasper writefile: File " + filenm + " is illegal");
 		}
@@ -319,7 +320,7 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 
 		File file;
 		try {
-			file = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(filenm));
+			file = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(filenm), getReportDirectory());
 		} catch (SecurityException e) {
 			throw new IllegalArgumentException("Jasper deleteFile: File " + filenm + " is illegal");
 		}
@@ -348,7 +349,7 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 
 		File file;
 		try {
-			file = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(filenm));
+			file = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(filenm), getReportDirectory());
 		} catch (SecurityException e) {
 			throw new IllegalArgumentException("Jasper readfile: File " + filenm + " is illegal");
 		}
