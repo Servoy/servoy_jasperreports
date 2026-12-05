@@ -16,7 +16,7 @@ bundle (no MANIFEST/Require-Bundle, no Tycho).
 | JasperReports | 7.0.8 from Maven Central (`jasperreports-javaflow` replaces the standard core jar; `-pdf`, `-json`, `-excel-poi` + runtime extensions jaxen, jdt, groovy, barbecue, barcode4j, charts, functions) |
 | Servoy dependencies | `servoy_shared`, `servoy_smart_client`, `org.eclipse.dltk.javascript.rhino` from `https://developer.servoy.com/mvn_repository/`, scope `provided`, version property `servoy.version` |
 | Test framework | JUnit 5 + Mockito (mockito-junit-jupiter), surefire |
-| Coverage | JaCoCo, report in `target/site/jacoco/jacoco.xml` (bound to the `test` phase), build fails below 80% line coverage |
+| Coverage | JaCoCo, report in `target/site/jacoco/jacoco.xml` (bound to the `test` phase), build fails below 90% line coverage |
 | CI | `.github/workflows/maven.yml` (build, job summary via `.github/scripts/jacoco-summary.py`, upload to the Jenkins coverage job, nightly prerelease with the zip) |
 | License | LGPL (Servoy BV header on every source file) |
 
@@ -122,7 +122,7 @@ tools; use `./mvnw` for the full build and the tests.
   (canonical, per path segment). New server methods that touch files must use it and get a test in
   `JasperReportsServerSecurityTest`.
 - **Commands:** `./mvnw -B test`; single class: `-Dtest=ClassName -Djacoco.skip=true`.
-- **Coverage:** the build fails below 80% line coverage (`jacoco-check`, bound to the `test` phase; use
+- **Coverage:** the build fails below 90% line coverage (`jacoco-check`, bound to the `test` phase; use
   `-Djacoco.skip=true` with `-Dtest=...`). CI uploads `target/site/jacoco/jacoco.xml` to the combined
   Servoy coverage job on Jenkins (master only). New code should come with tests so the coverage does not drop.
 - **More test helpers:** `ServingClient` (a mockable client access with `serveResource`/`showURL`, as the NG

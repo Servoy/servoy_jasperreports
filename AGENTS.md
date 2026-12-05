@@ -48,7 +48,7 @@ Servoy plugin APIs (`IClientPlugin`, `IServerPlugin`, `IScriptable`, ...) live i
   single class with `./mvnw -B test -Dtest=ClassName -Djacoco.skip=true`. Classes that need a real
   Servoy runtime are not unit-testable; verify those manually by installing the zip in Servoy and
   running a report from `packages/`.
-- **Coverage:** JaCoCo, the build fails below 80% line coverage. `python3 .github/scripts/jacoco-summary.py`
+- **Coverage:** JaCoCo, the build fails below 90% line coverage. `python3 .github/scripts/jacoco-summary.py`
   prints a Markdown summary. CI uploads `jacoco.xml` to the Jenkins coverage job.
 - **Java level:** 21. Dependency changes go in `pom.xml` only; the zip excludes jars that Servoy
   core or other Servoy plugins already ship (see `src/main/assembly/zip.xml`).
