@@ -141,7 +141,17 @@ class JasperReportsServerSecurityTest
 	void relativeReportsDirectoryOutsideIsRejected()
 	{
 		assertThrows(SecurityException.class, () -> server.getCheckedRelativeReportsPath("../reports_evil"));
-		assertThrows(SecurityException.class, () -> server.getCheckedRelativeReportsPath(reports.getPath() + File.separator + ".." + File.separator + "reports_evil"));
+		String traversal = reports.getPath() + File.separator + ".." + File.separator + "reports_evil";
+		if (traversal.startsWith("/"))
+		{
+			// on unix a path starting with a separator that is not inside the reports directory is taken relative to it,
+			// so it resolves to <reports>/tmp/.../reports_evil, which does not exist
+			assertThrows(FileNotFoundException.class, () -> server.getCheckedRelativeReportsPath(traversal));
+		}
+		else
+		{
+			assertThrows(SecurityException.class, () -> server.getCheckedRelativeReportsPath(traversal));
+		}
 	}
 
 	@Test

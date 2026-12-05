@@ -82,6 +82,9 @@ public final class ReportPaths
 		if (baseDir == null) throw new SecurityException("No base directory configured");
 		if (name == null) throw new SecurityException("No file name given");
 
+		// Servoy solutions use both / and \ as separator, also when the server runs on unix
+		name = name.replace('\\', '/');
+
 		Path base = new File(baseDir).getCanonicalFile().toPath().normalize();
 		Path root = absoluteRoot == null ? base : new File(absoluteRoot).getCanonicalFile().toPath().normalize();
 		File candidate = new File(name);
