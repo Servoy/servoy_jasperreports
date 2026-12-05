@@ -61,6 +61,8 @@ Servoy plugin APIs (`IClientPlugin`, `IServerPlugin`, `IScriptable`, ...) live i
 
 - Commits related to a Jira case must include the case number: `SVY-21276 short description`
 - AI-assisted commits should end with `[ai]`: `SVY-21276 short description [ai]`
+- Work directly on `master` and push there; no feature branches or pull requests for this repo.
+  Check the GitHub Actions build (Linux) after the push, since some path behaviour differs from Windows.
 
 ---
 
