@@ -1,0 +1,3 @@
+# the Maven wrapper script must keep LF line endings (sources are ISO-8859-1 and are left alone)
+mvnw text eol=lf
+mvnw.cmd text eol=crlf

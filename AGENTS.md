@@ -2,8 +2,8 @@
 
 This Git repository contains the **Servoy JasperReports plugin** (`servoy_jasperreports`): a Servoy
 client + server plugin that compiles, fills, exports and previews JasperReports reports from
-Servoy solutions. It is a plain Eclipse Java project (no OSGi/Tycho/Maven), built with Ant.
-Java 8 source/target.
+Servoy solutions. It is an Eclipse Java project built with Maven (m2e, no OSGi/Tycho), with JUnit 5 + JaCoCo.
+Java 21 source/target.
 
 ---
 
@@ -11,14 +11,15 @@ Java 8 source/target.
 
 | Path | Purpose |
 |------|---------|
-| `src/com/servoy/plugins/jasperreports/` | All plugin sources (+ `servoy-extension.xml` scripting docs, images) |
-| `src/.../jasperreports/bean/` | Servoy bean (`JasperReportsServoyViewer` + BeanInfo), packaged separately |
-| `lib/` | JasperReports 7.0.8 / javaflow / commons-io jars (compile time) |
-| `servoy_lib/` | Servoy jars (`servoy_shared`, `servoy_smart_client`, rhino), compile time only |
-| `resources/` | Files packaged into the plugin: `com.servoy.j2db.plugins.IPlugin`, properties, `configure.xml`, jnlp, `MANIFEST.MF` |
+| `src/main/java/com/servoy/plugins/jasperreports/` | All plugin sources (+ `servoy-extension.xml` scripting docs, images) |
+| `src/main/java/.../jasperreports/bean/` | Servoy bean (`JasperReportsServoyViewer` + BeanInfo) |
+| `src/main/resources/META-INF/services/` | `com.servoy.j2db.plugins.IPlugin` (client + server plugin classes) |
+| `src/main/assembly/zip.xml` | Assembly of the installable plugin zip (`lib/servoy_jasperreports.jar` + `lib/servoy_jasperreports/*`) |
+| `src/test/java/` | JUnit 5 + Mockito tests |
+| `pom.xml`, `mvnw`, `mvnw.cmd` | Maven build and wrapper (Servoy and JasperReports come from Maven, no jars in git) |
+| `.github/workflows/maven.yml` | CI: build, JaCoCo summary, upload to Jenkins coverage job, nightly prerelease |
 | `packages/` | Sample reports and Servoy sample packages |
-| `build.xml` | Ant build (`plugin_new` is the default target) |
-| `install/`, `build/`, `bin/` | Generated output, never edit |
+| `target/`, `bin/` | Generated output, never edit |
 
 Key classes: `JasperReportsPlugin` (client plugin), `JasperReportsServer` (server plugin, RMI
 service `servoy.IJasperReportService`), `JasperReportsProvider` (scripting API
@@ -29,8 +30,9 @@ service `servoy.IJasperReportService`), `JasperReportsProvider` (scripting API
 
 ## 2. Relationship to Other Repositories
 
-This repo is built against Servoy jars copied into `servoy_lib/` (from the `servoy-client`
-repository). It does not depend on the other Servoy repos at source level. Changes to public
+This repo is built against the `servoy_shared`, `servoy_smart_client` and rhino artifacts from the
+Servoy Maven repository (`https://developer.servoy.com/mvn_repository/`, scope `provided`, version
+property `servoy.version` in `pom.xml`). It does not depend on the other Servoy repos at source level. Changes to public
 Servoy plugin APIs (`IClientPlugin`, `IServerPlugin`, `IScriptable`, ...) live in `servoy-client`.
 
 ---
@@ -39,13 +41,19 @@ Servoy plugin APIs (`IClientPlugin`, `IServerPlugin`, `IScriptable`, ...) live i
 
 - **Compile check (preferred during development):** the Eclipse JDT builder, via
   `tools["eclipse-ide"].getCompilationErrors(...)`.
-- **Ant build:** `ant compile` (compile only), `ant` (full `plugin_new` package). `plugin_new` needs
-  the property `jasper_project` pointing at a built JasperReports 7.x project
-  (`ant -Djasper_project=C:/path/to/jasperreports-7.0.8`); see the comment above the target in `build.xml`.
-- **Tests:** there are none. Verify manually by installing the plugin in Servoy and running a
-  report from `packages/`.
-- **Java level:** 1.8. No `var`, records, text blocks, `List.of`, etc.
-- **Encoding:** sources are ISO-8859-1. Do not add non-ASCII characters (use `\uXXXX` escapes).
+- **Maven build:** `./mvnw -B package` (Windows: `mvnw.cmd`). Compiles, runs the tests, writes the
+  JaCoCo report to `target/site/jacoco/jacoco.xml` and builds the installable plugin
+  `target/servoy_jasperreports.zip`. Use `-DskipTests` or `-Djacoco.skip=true` for a subset.
+- **Tests:** JUnit 5 + Mockito in `src/test/java` (same package as the class under test). Run a
+  single class with `./mvnw -B test -Dtest=ClassName -Djacoco.skip=true`. Classes that need a real
+  Servoy runtime are not unit-testable; verify those manually by installing the zip in Servoy and
+  running a report from `packages/`.
+- **Coverage:** JaCoCo, no minimum threshold yet. `python3 .github/scripts/jacoco-summary.py`
+  prints a Markdown summary. CI uploads `jacoco.xml` to the Jenkins coverage job.
+- **Java level:** 21. Dependency changes go in `pom.xml` only; the zip excludes jars that Servoy
+  core or other Servoy plugins already ship (see `src/main/assembly/zip.xml`).
+- **Encoding:** sources are ISO-8859-1 (`project.build.sourceEncoding`). Do not add non-ASCII
+  characters (use `\uXXXX` escapes).
 
 ---
 
@@ -92,7 +100,7 @@ desync the editor, JDT model and undo history).
 - **Git:** `tools["eclipse-git"]` (`gitStatus`, `gitDiff`, `gitCommit`, ...).
 
 The built-in `edit`/`write` are acceptable only for files outside the Java source tree, such as
-`AGENTS.md`, `README.md`, `build.xml`, `opencode.json`, `.opencode/**`, `install.txt`, `upgrade.txt`.
+`AGENTS.md`, `README.md`, `pom.xml`, `opencode.json`, `.opencode/**`, `.github/**`, `install.txt`, `upgrade.txt`.
 The 25 source files are ISO-8859-1: when editing, make sure Eclipse keeps that encoding and do
 not rewrite whole files.
 
@@ -108,9 +116,9 @@ After modifying code or creating files with the Eclipse MCP tools:
 4. **Re-check** until the workspace is clean.
 
 If you changed scripted API (a public method of `JasperReportsProvider`, the bean or a
-constants class), also update `src/com/servoy/plugins/jasperreports/servoy-extension.xml`.
-If you changed a library in `lib/`, keep `.classpath`, `build.xml` (including the `delete` list of
-`plugin_new`) and the docs in sync.
+constants class), also update `src/main/java/com/servoy/plugins/jasperreports/servoy-extension.xml`.
+If you changed a dependency in `pom.xml`, check `src/main/assembly/zip.xml` (the exclude list of
+jars that Servoy already ships) and run `./mvnw -B package` to verify the zip contents.
 
 ---
 

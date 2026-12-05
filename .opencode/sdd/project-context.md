@@ -1,27 +1,28 @@
 # Project Context - Servoy JasperReports Plugin (servoy_jasperreports)
 
 This project is the **Servoy JasperReports plugin**: a Servoy plugin that lets Servoy solutions
-compile, fill, export and preview JasperReports reports. It is a plain Eclipse Java project
-(JDT nature, no OSGi, no Maven/Tycho) built with **Ant** (`build.xml`) into a Servoy plugin
-package (`install/`). It is NOT an OSGi bundle.
+compile, fill, export and preview JasperReports reports. It is an Eclipse Java project (m2e) built
+with **Maven** (`pom.xml`, Maven wrapper) into an installable Servoy plugin zip. It is NOT an OSGi
+bundle (no MANIFEST/Require-Bundle, no Tycho).
 
 ## Technology stack
 
 | Aspect | Value |
 |--------|-------|
-| Java version | 1.8 (source and target, `JavaSE-1.8` container, compliance 1.8) |
-| Build system | Ant (`build.xml`, default target `plugin_new`) |
-| Project type | Eclipse Java project (`.project` javanature, `.classpath`), output folder `bin` |
-| Source encoding | ISO-8859-1 (set in the `javac` task); keep new source files ASCII only |
-| JasperReports | 7.0.8 (`jasperreports-javaflow`, `-pdf`, `-json`, `-excel-poi`) |
-| Continuation support | `net.tascalate.javaflow.api` 2.7.5 (javaflow continuation-based subreport runner) |
-| Servoy dependencies | `servoy_lib/servoy_shared_*.jar`, `servoy_smart_client_*.jar`, Rhino (`org.eclipse.dltk.javascript.rhino`) |
-| Test framework | None (only the unused `JUNIT_CONTAINER/3.8.1` in `.classpath`); there are no tests |
+| Java version | 21 (`maven.compiler.release`) |
+| Build system | Maven (`./mvnw`, wrapper 3.9.9), packaging `jar` + `maven-assembly-plugin` zip |
+| Project type | Eclipse Java project with m2e nature, output folder `target/classes` |
+| Source encoding | ISO-8859-1 (`project.build.sourceEncoding`); keep new source files ASCII only |
+| JasperReports | 7.0.8 from Maven Central (`jasperreports-javaflow` replaces the standard core jar; `-pdf`, `-json`, `-excel-poi` + runtime extensions jaxen, jdt, groovy, barbecue, barcode4j, charts, functions) |
+| Servoy dependencies | `servoy_shared`, `servoy_smart_client`, `org.eclipse.dltk.javascript.rhino` from `https://developer.servoy.com/mvn_repository/`, scope `provided`, version property `servoy.version` |
+| Test framework | JUnit 5 + Mockito (mockito-junit-jupiter), surefire |
+| Coverage | JaCoCo, report in `target/site/jacoco/jacoco.xml` (bound to the `test` phase), no minimum threshold yet |
+| CI | `.github/workflows/maven.yml` (build, job summary via `.github/scripts/jacoco-summary.py`, upload to the Jenkins coverage job, nightly prerelease with the zip) |
 | License | LGPL (Servoy BV header on every source file) |
 
 ## What the plugin is made of
 
-One Java source tree: `src/com/servoy/plugins/jasperreports/` (+ `bean/` subpackage).
+One Java source tree: `src/main/java/com/servoy/plugins/jasperreports/` (+ `bean/` subpackage).
 
 | Class | Role |
 |-------|------|
@@ -35,50 +36,48 @@ One Java source tree: `src/com/servoy/plugins/jasperreports/` (+ `bean/` subpack
 | `AbstractServoyDataSource`, `JRFoundSetDataSource`, `DatasetDataSource`, `JasperReportsDataSource` | JR data sources fed from Servoy foundsets / datasets / servers |
 | `JasperReportsResourceLoader`, `JasperReportsI18NHandler`, `JasperReportsUtil`, `JSArgumentsUnwrap` | Resource lookup, i18n bridge, helpers, unwrapping of JS (Rhino) arguments |
 | `OUTPUT_FORMAT`, `INPUT_TYPE`, `EXPORTER_PARAMETERS`, `JR_SVY_VIEWER_DISPLAY_MODE` | `IConstantsObject` constant holders exposed to Servoy scripting |
-| `servoy-extension.xml` (in the same package) | Generated scripting documentation (`servoydoc`) for beans/plugins/constants; shown in the Servoy Developer |
+| `servoy-extension.xml` (next to the sources) | Generated scripting documentation (`servoydoc`) for beans/plugins/constants; shown in the Servoy Developer |
 
 ## Project layout
 
 ```
 servoy_jasperreports/
-  src/                   Java sources (+ servoy-extension.xml, images)
-  lib/                   Jasper/javaflow/commons-io jars used at compile time
-  servoy_lib/            Servoy jars (shared, smart_client, rhino) used at compile time ONLY
-  resources/             Files packaged into the plugin: com.servoy.j2db.plugins.IPlugin
-                         (META-INF/services entry: client + server plugin classes),
-                         servoy_jasperreports.properties, configure.xml, jnlp, MANIFEST.MF
-  packages/              Sample reports (barcode, basic, chartnscript, lib)
-  build.xml              Ant build (targets: clean, init, compile, jar, plugin, plugin_new, jrbean.jar)
-  servoy.properties      Template with the path to a Servoy installation (do not commit a real path)
-  install.txt/upgrade.txt  Docs copied into the plugin package
-  build/, install/, bin/ Build outputs (generated)
+  pom.xml, mvnw, mvnw.cmd, .mvn/        Maven build + wrapper
+  src/main/java/                        Java sources (+ servoy-extension.xml, images next to them)
+  src/main/resources/META-INF/services/com.servoy.j2db.plugins.IPlugin   client + server plugin classes
+  src/main/assembly/zip.xml             layout of the installable plugin zip
+  src/test/java/                        JUnit 5 + Mockito tests (same package as the class under test)
+  packages/                             sample reports
+  install.txt, upgrade.txt              docs, copied into the zip
+  .github/                              workflow + jacoco-summary.py
+  target/, bin/                         generated, git-ignored
 ```
 
 ## Build
 
 | Command | Action |
 |---------|--------|
-| `ant` (default `plugin_new`) | clean, compile, create `install/lib/servoy_jasperreports.jar` and copy the Jasper dependency jars into `install/lib/servoy_jasperreports/` |
-| `ant compile` | Compile only (javac 1.8, ISO-8859-1) into `build/` |
-| `ant jar` | Compile and jar (excludes `bean/**`) |
+| `./mvnw -B package` | compile, run tests, JaCoCo report, build `target/servoy_jasperreports-<version>.jar` and `target/servoy_jasperreports.zip` |
+| `./mvnw -B test` | compile + tests + JaCoCo report |
+| `./mvnw -B test -Dtest=ClassName -Djacoco.skip=true` | one test class |
+| `python3 .github/scripts/jacoco-summary.py` | Markdown coverage summary from `target/site/jacoco/jacoco.xml` |
 
-`plugin_new` reads the unpacked JasperReports 7.x project from the `jasper_project` property
-(`build.xml` default is a path on a Linux machine, override with `-Djasper_project=...`).
-It must have been built beforehand (`mvn clean install` + `mvn dependency:copy-dependencies
--DoutputDirectory=./alllibs`, and `index.lst` removed from groovy.jar; see the comment in `build.xml`).
-`plugin_new` also deletes jars that Servoy core or other Servoy plugins already ship
-(commons-*, jackson-*, log4j-api, slf4j, openpdf, poi, ...). When adding or upgrading a
-dependency, check that list.
+The zip contains `lib/servoy_jasperreports.jar` (the plugin) and `lib/servoy_jasperreports/*.jar`
+(runtime dependencies), plus `install.txt` and `upgrade.txt`. It excludes the jars that Servoy
+core or other Servoy plugins already ship (commons-*, jackson, log4j-api, slf4j, openpdf, poi,
+metadata-extractor, ...) and the standard `jasperreports` core jar (the javaflow variant is used).
+The exclude list lives in `src/main/assembly/zip.xml` and replaces the old Ant `delete` list.
+After a JasperReports upgrade, run the build and check the zip contents against that list.
 
-For day-to-day development and compile checks use the Eclipse project (JDT builder) via the
-Eclipse MCP tools; `ant` is only needed to produce the installable plugin.
+For day-to-day development use the Eclipse project (JDT builder via m2e) and the Eclipse MCP
+tools; use `./mvnw` for the full build and the tests.
 
 ## Code conventions
 
 - Follow the existing style of the neighbouring files: **tabs**, Allman-ish braces mixed with
   K&R in older files. Match the file you are editing, do not reformat whole files.
 - Keep the LGPL / Servoy BV header on every source file.
-- Java 8 only: no `var`, no records, no text blocks, no `List.of`, no `String.isBlank`.
+- Java 21 language level, but keep the style of the surrounding code.
 - Log through Servoy's `com.servoy.j2db.util.Debug` (`Debug.trace/log/error`), not `System.out`.
   (Some old code uses `System.err`; do not add more.)
 - Source files are ISO-8859-1: do not introduce non-ASCII characters (use `\u` escapes).
@@ -92,17 +91,17 @@ Eclipse MCP tools; `ant` is only needed to produce the installable plugin.
 
 ## Testing
 
-There is no test project and no test framework wired in. Verification today is:
-1. The Eclipse project compiles without errors (`getCompilationErrors`).
-2. `ant compile` succeeds.
-3. Manual run: install the plugin into a Servoy developer / application server and run a sample
-   report from `packages/` (`plugins.jasperReports.runReport(...)`).
-
-If a spec asks for automated tests, a JUnit test source folder has to be added to the
-Eclipse project first (JUnit 5 is the repo-wide default in other Servoy repos; the current
-`JUNIT_CONTAINER/3.8.1` in `.classpath` is a leftover). Pure-logic classes
-(constants, `JSArgumentsUnwrap`, `JasperReportsUtil`) are the easiest to test; classes that need
-`IClientPluginAccess`/`IServerPluginAccess` need Mockito mocks.
+- **Framework:** JUnit 5 (`org.junit.jupiter`) + Mockito, in `src/test/java`, in the **same package**
+  as the class under test (so package-private members are reachable). Class names end in `Test`.
+- **Existing tests:** `JSArgumentsUnwrapTest`, `DatasetDataSourceTest`, `JasperReportsUtilTest`,
+  `ConstantsTest`. Pure-logic classes and the data sources are the easy targets; Servoy access
+  objects (`IClientPluginAccess`, `IFoundSet`, `IDataSet`) are mocked with Mockito.
+- **Not unit-testable without a Servoy runtime:** `JasperReportsServer`, `JasperReportsPlugin`,
+  `JasperReportsProvider` (most of it) and the Swing bean. Cover those with focused extractions
+  or manual runs of the sample reports in `packages/`.
+- **Commands:** `./mvnw -B test`; single class: `-Dtest=ClassName -Djacoco.skip=true`.
+- **Coverage:** CI uploads `target/site/jacoco/jacoco.xml` to the combined Servoy coverage job on
+  Jenkins (master only). New code should come with tests so the coverage does not drop.
 
 ## AGENTS.md
 
@@ -117,25 +116,23 @@ policy and the post-edit checklist you must follow.
   across that interface must be `Serializable`, and a signature change there breaks old
   clients/servers; keep it backwards compatible where possible.
 - **Plugin registration:** the two plugin classes are listed in
-  `resources/com.servoy.j2db.plugins.IPlugin` (ServiceLoader file). A new plugin class has to be
-  added there; the `jar` target copies that file into `META-INF/services`.
-- **`servoy_lib/` jars are compile-time only.** The runtime classes come from the Servoy
-  installation. The jar versions in `.classpath` (e.g. `servoy_shared_2024.9.0.4001_rc2.jar`)
-  are not necessarily the target Servoy version; do not use API newer than they contain.
-- **`.classpath` and `build.xml` are separate worlds.** `build.xml` compiles against everything
-  in `lib/` and `servoy_lib/`, while `.classpath` lists specific jars. Keep both in sync when
-  adding/upgrading a library (also the `delete` list in `plugin_new`).
-- **JasperReports upgrades** touch `lib/*.jar`, `.classpath`, `install.txt`/`upgrade.txt`,
-  `servoy_jasperreports.properties`, and the exclusion list in `plugin_new`. Recent commits
-  (`update to jasperreports 7.0.8`, `skip exporting jars present in servoy core`) show the pattern.
+  `src/main/resources/META-INF/services/com.servoy.j2db.plugins.IPlugin` (ServiceLoader file).
+  A new plugin class has to be added there.
+- **Servoy jars are `provided`.** The runtime classes come from the Servoy installation. The compile
+  version is `servoy.version` in `pom.xml`; do not use API newer than the oldest Servoy version the
+  plugin should run on.
+- **Dependencies live only in `pom.xml`.** `.classpath` is m2e-generated; do not add jars to git.
+  A new or upgraded Jasper module needs the `jasperreports` core exclusion (see the existing
+  entries) and, if Servoy already ships a transitive jar, an exclude in `src/main/assembly/zip.xml`.
+- **JasperReports upgrades:** bump `jasperreports.version`, then check the zip contents, `install.txt`
+  and `upgrade.txt`. Recent commits (`update to jasperreports 7.0.8`, `skip exporting jars present
+  in servoy core`) show the pattern.
 - **javaflow:** subreports are executed by a continuation-based runner (SVYX-1135). The
-  `jasperreports-javaflow` jar replaces the standard `jasperreports` core jar; do not add the
-  standard core jar back.
+  `jasperreports-javaflow` jar replaces the standard core jar; do not add the standard core jar back.
 - **`servoy-extension.xml` is generated documentation** for the Servoy Developer. Edit it
   consistently with the Javadoc/annotations in code and keep its XML valid.
-- **Bean classes** (`bean/**`) are excluded from the main jar and packaged separately
-  (`jrbean.jar`, with `resources/MANIFEST.MF` marking `Java-Bean: True`).
+- **Bean classes** (`bean/**`) used to be packaged in a separate `jrbean.jar` by the old Ant build.
+  The Maven jar now contains them; if a separate bean jar is still needed, add it to the assembly.
 - **Large classes:** `JasperReportsProvider` (~1900 lines) and `JasperReportsServer`
   (~1100 lines) hold most of the logic. Prefer small, localized changes there.
-- **Build outputs are not source:** `build/`, `install/` and `bin/` are generated; never edit them.
-  Only `/bin/` is git-ignored, so do not `git add` `build/` or `install/` output by accident.
+- **Build outputs are not source:** `target/` and `bin/` are generated and git-ignored; never edit them.
