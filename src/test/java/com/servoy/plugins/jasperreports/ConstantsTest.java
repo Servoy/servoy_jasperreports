@@ -39,7 +39,6 @@ class ConstantsTest
 		assertTrue(IConstantsObject.class.isAssignableFrom(INPUT_TYPE.class));
 		assertTrue(IConstantsObject.class.isAssignableFrom(OUTPUT_FORMAT.class));
 		assertTrue(IConstantsObject.class.isAssignableFrom(EXPORTER_PARAMETERS.class));
-		assertTrue(IConstantsObject.class.isAssignableFrom(JR_SVY_VIEWER_DISPLAY_MODE.class));
 	}
 
 	@Test

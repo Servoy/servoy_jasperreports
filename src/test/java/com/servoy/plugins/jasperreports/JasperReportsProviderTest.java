@@ -117,7 +117,7 @@ class JasperReportsProviderTest
 		assertSame(server, plugin.connectJasperService());
 		assertEquals(JasperReportsServer.adjustFile(reports.getPath()), plugin.getJasperReportsDirectory());
 		assertNull(plugin.getJasperExtraDirectories());
-		assertArrayEquals(new Class[] { INPUT_TYPE.class, OUTPUT_FORMAT.class, JR_SVY_VIEWER_DISPLAY_MODE.class }, provider.getAllReturnedTypes());
+		assertArrayEquals(new Class[] { INPUT_TYPE.class, OUTPUT_FORMAT.class }, provider.getAllReturnedTypes());
 	}
 
 	@Test
@@ -219,8 +219,8 @@ class JasperReportsProviderTest
 	@Test
 	void jasperPrintForBeanAndMerge() throws Exception
 	{
-		byte[] jp1 = provider.runReportForBean(TestSupport.dataSet(), TestSupport.REPORT, null, OUTPUT_FORMAT.JRPRINT, params(), null, Boolean.FALSE);
-		byte[] jp2 = provider.runReportForBean(INPUT_TYPE.CSV, TestSupport.CSV, ",", TestSupport.REPORT, null, OUTPUT_FORMAT.JRPRINT, params(), null, Boolean.FALSE);
+		byte[] jp1 = provider.js_runReport(TestSupport.dataSet(), TestSupport.REPORT, outFile("1.jrprint").getPath(), OUTPUT_FORMAT.JRPRINT, params());
+		byte[] jp2 = provider.js_runReport(INPUT_TYPE.CSV, TestSupport.CSV, ",", TestSupport.REPORT, outFile("2.jrprint").getPath(), OUTPUT_FORMAT.JRPRINT, params());
 		ArrayList<Object> list = new ArrayList<Object>();
 		list.add(jp1);
 		list.add(jp2);
@@ -286,6 +286,7 @@ class JasperReportsProviderTest
 	void directoriesAndProperties() throws Exception
 	{
 		assertEquals(JasperReportsServer.adjustFile(reports.getPath()), provider.js_getReportDirectory());
+		assertTrue(provider.js_getReportDirectory().indexOf('\\') < 0, provider.js_getReportDirectory());
 		provider.js_setReportDirectory("ignored");
 		provider.js_setRelativeReportsDirectory("sub");
 		assertEquals("sub", provider.js_getRelativeReportsDirectory());

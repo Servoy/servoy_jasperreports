@@ -365,12 +365,9 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 
 	private String absolutePathFormatting(String path) throws IOException
 	{
-		if (System.getProperty("os.name").startsWith("Windows"))
-		{
-			File f = new File(path);
-			if (f.isAbsolute()) return f.getCanonicalPath();  
-		}
-		return path;
+		File f = new File(path);
+		if (f.isAbsolute()) return adjustFile(f.getCanonicalPath());
+		return adjustFile(path);
 	}
 	
 	/**
@@ -522,18 +519,11 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 		settings.setProperty("directories.jasper.extra", adjustFile(extraDirectories));
 	}
 
+	/**
+	 * Normalizes the separators of a path to '/', on every OS; Java (and so JasperReports) accepts '/' on Windows as well.
+	 */
 	public static String adjustFile(String file) {
-		/* if (java.io.File.separator == "/") */
-		if (!System.getProperty("os.name").startsWith("Windows")) {
-			while (file.indexOf('\\') != -1) {
-				file = file.replace('\\', '/');
-			}
-		} else {
-			while (file.indexOf('/') != -1) {
-				file = file.replace('/', '\\');
-			}
-		}
-		return file;
+		return JasperReportRunner.adjustFileUnix(file);
 	}
 
 	public static Object getAsRightType(Object value, String className) {
@@ -710,10 +700,8 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 
 		for (int i = 0; i < files.size(); i++) {
 
-			String filepath = files.get(i).getPath();
-			String filen = filepath.substring(reportsdir.length());
-
-			if (filen.startsWith(File.separator)) filen = filen.substring(File.separator.length());
+			// the name relative to the reports directory, with '/' as separator
+			String filen = adjustFile(new File(reportsdir).getAbsoluteFile().toPath().relativize(files.get(i).getAbsoluteFile().toPath()).toString());
 			
 			list[i] = filen;
 		}

@@ -22,7 +22,18 @@ bundle (no MANIFEST/Require-Bundle, no Tycho).
 
 ## What the plugin is made of
 
-One Java source tree: `src/main/java/com/servoy/plugins/jasperreports/` (+ `bean/` subpackage).
+One Java source tree: `src/main/java/com/servoy/plugins/jasperreports/`.
+
+**Target clients: NG client and headless client only.** The Swing/Smart Client UI (JasperViewer
+window, printing to a printer, the `jasperReportsServoyViewer` bean, `JR_SVY_VIEWER_DISPLAY_MODE`) was
+removed. `OUTPUT_FORMAT.VIEW` and `PRINT` produce a PDF: shown in the browser in NG, written to the
+output file in headless. The scripting properties `viewerTitle`, `viewerIconURL`,
+`viewerExportFormats` and the output option keys `PRINTERNAME`/`SHOWPRINTDIALOG` are kept as deprecated
+no-ops so old solutions do not break. Do not add Swing/AWT UI code.
+
+**Paths use `/` everywhere.** `JasperReportsServer.adjustFile` and `JasperReportRunner.adjustFileUnix`
+both turn `\` into `/` on every OS (Java accepts `/` on Windows); directory settings and `getReports`
+results always use `/`.
 
 | Class | Role |
 |-------|------|
@@ -30,13 +41,12 @@ One Java source tree: `src/main/java/com/servoy/plugins/jasperreports/` (+ `bean
 | `JasperReportsServer` | `IJasperReportsService` + `IServerPlugin` (server side). Registers the RMI service `servoy.IJasperReportService`, holds settings (report directory, extra directories), runs/exports reports on the server |
 | `IJasperReportsService` | Remote (RMI) interface of the server service, extends `IJasperReportRunner` |
 | `IJasperReportRunner` / `JasperReportRunner` | Compiles, fills and exports reports (javaflow continuation-based subreport runner) |
-| `JasperReportsProvider` | Scripting object exposed to Servoy as `plugins.jasperReports` (`IScriptable`, `IReturnedTypesProvider`). Largest class (~1900 lines): `runReport`, `jasperReport`, `viewer*`, directories, etc. |
-| `bean/JasperReportsServoyViewer` (+ `BeanInfo`) | Swing/Servoy bean (`beans.jasperReportsServoyViewer`) embedding the JR viewer |
-| `JasperReportsWebViewer`, `CustomizedJasperViewer`, `JasperReportsPrinter` | Viewer / printing support |
+| `JasperReportsProvider` | Scripting object exposed to Servoy as `plugins.jasperReports` (`IScriptable`, `IReturnedTypesProvider`). Largest class: `runReport`, `mergeJasperPrint`, file operations, directories. Export routing: headless writes the file, everything else goes through `handleWebClientExport` (browser) |
+| `JasperReportsWebViewer` | Serves the exported bytes to the browser via `serveResource` + `showURL` (reflection on the client access) |
 | `AbstractServoyDataSource`, `JRFoundSetDataSource`, `DatasetDataSource`, `JasperReportsDataSource` | JR data sources fed from Servoy foundsets / datasets / servers |
 | `JasperReportsResourceLoader`, `JasperReportsI18NHandler`, `JasperReportsUtil`, `JSArgumentsUnwrap` | Resource lookup, i18n bridge, helpers, unwrapping of JS (Rhino) arguments |
-| `OUTPUT_FORMAT`, `INPUT_TYPE`, `EXPORTER_PARAMETERS`, `JR_SVY_VIEWER_DISPLAY_MODE` | `IConstantsObject` constant holders exposed to Servoy scripting |
-| `servoy-extension.xml` (next to the sources) | Generated scripting documentation (`servoydoc`) for beans/plugins/constants; shown in the Servoy Developer |
+| `OUTPUT_FORMAT`, `INPUT_TYPE`, `EXPORTER_PARAMETERS` | `IConstantsObject` constant holders exposed to Servoy scripting |
+| `servoy-extension.xml` (next to the sources) | Generated scripting documentation (`servoydoc`) for the plugin and constants; shown in the Servoy Developer |
 
 ## Project layout
 
@@ -84,7 +94,7 @@ tools; use `./mvnw` for the full build and the tests.
   (Some old code uses `System.err`; do not add more.)
 - Source files are ISO-8859-1: do not introduce non-ASCII characters (use `\u` escapes).
 - The scripting API is public surface for Servoy solutions. Do not change signatures of
-  public methods of `JasperReportsProvider`, the constants classes or the bean without a
+  public methods of `JasperReportsProvider` or the constants classes without a
   deprecation path; update the matching entry in `servoy-extension.xml` when you add or change
   scripted API.
 - Constants classes (`OUTPUT_FORMAT`, `INPUT_TYPE`, ...) extend `IConstantsObject`; values are
@@ -104,8 +114,7 @@ tools; use `./mvnw` for the full build and the tests.
   virtualizers, exporter parameters), `JasperReportsProviderTest` (scripting API for headless,
   smart and NG client), plus the small `JSArgumentsUnwrapTest`, `DatasetDataSourceTest`,
   `JasperReportsUtilTest`, `ConstantsTest`.
-- **Not unit-testable:** the Swing viewer/bean/printing (`CustomizedJasperViewer`, `JasperReportsPrinter`,
-  `bean/*`) and anything that calls `ApplicationServerRegistry.get()` (it blocks without a running
+- **Not unit-testable:** anything that calls `ApplicationServerRegistry.get()` (it blocks without a running
   Servoy server, for instance `getReportDirectory()` when `directory.jasper.report` is not set).
   Surefire has a 60 s default JUnit timeout so such a test fails instead of hanging the build.
 - **Path security:** every client supplied file or directory name goes through `ReportPaths.resolveInside`
@@ -123,7 +132,7 @@ policy and the post-edit checklist you must follow.
 ## Gotchas
 
 - **Client/server split:** the plugin has a client part (`JasperReportsPlugin`,
-  `JasperReportsProvider`, the bean) and a server part (`JasperReportsServer`,
+  `JasperReportsProvider`) and a server part (`JasperReportsServer`,
   `JasperReportRunner`). They talk over RMI through `IJasperReportsService`. Everything passed
   across that interface must be `Serializable`, and a signature change there breaks old
   clients/servers; keep it backwards compatible where possible.
@@ -143,8 +152,6 @@ policy and the post-edit checklist you must follow.
   `jasperreports-javaflow` jar replaces the standard core jar; do not add the standard core jar back.
 - **`servoy-extension.xml` is generated documentation** for the Servoy Developer. Edit it
   consistently with the Javadoc/annotations in code and keep its XML valid.
-- **Bean classes** (`bean/**`) used to be packaged in a separate `jrbean.jar` by the old Ant build.
-  The Maven jar now contains them; if a separate bean jar is still needed, add it to the assembly.
 - **Large classes:** `JasperReportsProvider` (~1900 lines) and `JasperReportsServer`
   (~1100 lines) hold most of the logic. Prefer small, localized changes there.
 - **Build outputs are not source:** `target/` and `bin/` are generated and git-ignored; never edit them.

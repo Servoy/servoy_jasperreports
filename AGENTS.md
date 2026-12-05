@@ -12,7 +12,6 @@ Java 21 source/target.
 | Path | Purpose |
 |------|---------|
 | `src/main/java/com/servoy/plugins/jasperreports/` | All plugin sources (+ `servoy-extension.xml` scripting docs, images) |
-| `src/main/java/.../jasperreports/bean/` | Servoy bean (`JasperReportsServoyViewer` + BeanInfo) |
 | `src/main/resources/META-INF/services/` | `com.servoy.j2db.plugins.IPlugin` (client + server plugin classes) |
 | `src/main/assembly/zip.xml` | Assembly of the installable plugin zip (`servoy_jasperreports.jar` + `servoy_jasperreports/*`, same layout as the released zips; unzip into `application_server/plugins/`) |
 | `src/test/java/` | JUnit 5 + Mockito tests |
@@ -23,8 +22,9 @@ Java 21 source/target.
 
 Key classes: `JasperReportsPlugin` (client plugin), `JasperReportsServer` (server plugin, RMI
 service `servoy.IJasperReportService`), `JasperReportsProvider` (scripting API
-`plugins.jasperReports`), `JasperReportRunner` (compile/fill/export), `JasperReportsServoyViewer`
-(bean). See `.opencode/sdd/project-context.md` for the full class table and gotchas.
+`plugins.jasperReports`), `JasperReportRunner` (compile/fill/export). The plugin only runs in the NG
+and headless client: there is no Swing/Smart Client UI any more (no viewer window, bean or printing);
+VIEW/PRINT produce a PDF. See `.opencode/sdd/project-context.md` for the full class table and gotchas.
 
 ---
 
@@ -115,8 +115,7 @@ After modifying code or creating files with the Eclipse MCP tools:
 3. **Apply quick fixes:** if safe, apply with `tools["eclipse-ide"].executeQuickFix` (`markerId`, `proposalIndex`).
 4. **Re-check** until the workspace is clean.
 
-If you changed scripted API (a public method of `JasperReportsProvider`, the bean or a
-constants class), also update `src/main/java/com/servoy/plugins/jasperreports/servoy-extension.xml`.
+If you changed scripted API (a public method of `JasperReportsProvider` or a constants class), also update `src/main/java/com/servoy/plugins/jasperreports/servoy-extension.xml`.
 If you changed a dependency in `pom.xml`, check `src/main/assembly/zip.xml` (the exclude list of
 jars that Servoy already ships) and run `./mvnw -B package` to verify the zip contents.
 

@@ -152,8 +152,8 @@ class JasperReportsServerReportTest
 		server.jasperCompile("c", TestSupport.REPORT, null, null);
 		String[] all = server.getReports("c", true, true);
 		Arrays.sort(all);
-		String sep = File.separator;
-		assertArrayEquals(new String[] { "simple.jasper", TestSupport.REPORT, "sub" + sep + "nested.jrxml" }, all);
+		// always '/' as separator, also on Windows
+		assertArrayEquals(new String[] { "simple.jasper", TestSupport.REPORT, "sub/nested.jrxml" }, all);
 		assertArrayEquals(new String[] { "simple.jasper" }, server.getReports("c", true, false));
 		assertEquals(2, server.getReports("c", false, true).length);
 		String[] filtered = server.getReports("c", "simple*");

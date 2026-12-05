@@ -17,30 +17,25 @@
  */
 package com.servoy.plugins.jasperreports;
 
-import java.awt.print.PrinterException;
-import java.awt.print.PrinterJob;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
-import java.net.MalformedURLException;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.ResourceBundle;
 
-import javax.print.PrintService;
-import javax.swing.ImageIcon;
-import javax.swing.WindowConstants;
+import com.servoy.j2db.dataprocessing.IDataSet;
+import com.servoy.j2db.documentation.ServoyDocumented;
+import com.servoy.j2db.plugins.IClientPluginAccess;
+import com.servoy.j2db.scripting.IReturnedTypesProvider;
+import com.servoy.j2db.scripting.IScriptable;
+import com.servoy.j2db.util.Debug;
 
 import net.sf.jasperreports.engine.DefaultJasperReportsContext;
 import net.sf.jasperreports.engine.JRDataSource;
@@ -49,23 +44,8 @@ import net.sf.jasperreports.engine.JRPrintPage;
 import net.sf.jasperreports.engine.JRPrintText;
 import net.sf.jasperreports.engine.JRStyle;
 import net.sf.jasperreports.engine.JasperPrint;
-import net.sf.jasperreports.engine.JasperPrintManager;
-import net.sf.jasperreports.engine.JasperReportsContext;
 import net.sf.jasperreports.engine.type.OrientationEnum;
-import net.sf.jasperreports.engine.util.JRClassLoader;
-import net.sf.jasperreports.engine.util.JRSaver;
 import net.sf.jasperreports.engine.util.JRStyledTextUtil;
-import net.sf.jasperreports.swing.JRViewer;
-import net.sf.jasperreports.swing.JRViewerToolbar;
-import net.sf.jasperreports.view.JRSaveContributor;
-
-import com.servoy.j2db.dataprocessing.IDataSet;
-import com.servoy.j2db.documentation.ServoyDocumented;
-import com.servoy.j2db.plugins.IClientPluginAccess;
-import com.servoy.j2db.scripting.IReturnedTypesProvider;
-import com.servoy.j2db.scripting.IScriptable;
-import com.servoy.j2db.util.Debug;
-import com.servoy.j2db.util.Utils;
 
 /**
  * This class serves as the primary implementation for managing JasperReports in a Servoy application. 
@@ -80,7 +60,8 @@ import com.servoy.j2db.util.Utils;
  * <code>.jrxml</code> files to <code>.jasper</code> format for optimized performance. Additionally, the class includes methods 
  * for retrieving available reports, merging multiple reports, and accessing or modifying report parameters.
  *
- * The class also supports viewing, printing, and exporting reports in multiple formats such as PDF, HTML, Excel, and XML. 
+ * The class also supports exporting reports in multiple formats such as PDF, HTML, Excel, and XML. In the NG client the result
+ * is shown in the browser or downloaded, in a headless client it is written to the output file.
  * Export options include setting custom parameters for advanced use cases, like embedding metadata or adjusting resource paths for 
  * specific output types.
  *
@@ -123,55 +104,7 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	@Override
 	public Class<?>[] getAllReturnedTypes()
 	{
-		return new Class[] { INPUT_TYPE.class, OUTPUT_FORMAT.class, JR_SVY_VIEWER_DISPLAY_MODE.class };
-	}
-
-	/**
-	 * Fix for bug ID 6255588 from Sun bug database
-	 * 
-	 * @param job print job that the fix applies to
-	 */
-	public static void initPrinterJobFields(PrinterJob job)
-	{
-		Class<?> clazz = job.getClass();
-		try
-		{
-			Class<?> printServiceClass = Class.forName("javax.print.PrintService");
-			Method method = clazz.getMethod("getPrintService", (Class[]) null);
-			Object printService = method.invoke(job, (Object[]) null);
-			method = clazz.getMethod("setPrintService", new Class[] { printServiceClass });
-			method.invoke(job, new Object[] { printService });
-		}
-		catch (Exception e)
-		{
-			Debug.error(e);
-		}
-	}
-
-	public boolean setPrintService(PrinterJob printJob, String printer) throws Exception
-	{
-		PrintService[] service = PrinterJob.lookupPrintServices();
-		// enable if on list otherwise error
-		boolean match = false;
-		int count = service.length;
-		try
-		{
-			for (int i = 0; i < count; i++)
-			{
-				if (service[i].getName().indexOf(printer) != -1)
-				{
-					printJob.setPrintService(service[i]);
-					i = count;
-					match = true;
-				}
-			}
-		}
-		catch (PrinterException e)
-		{
-			Debug.error(e);
-			throw new Exception(e.getMessage());
-		}
-		return match;
+		return new Class[] { INPUT_TYPE.class, OUTPUT_FORMAT.class };
 	}
 
 	/**
@@ -306,7 +239,7 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 * @sample 
 	 * // The method runs a client report specified by the second parameter acording to the output format. 
 	 * // The report can be a compiled jasper file or a jrxml file from a relative path to the reportDirectory or an absolute one. 
-	 * // To view the result of the customers report in the Jasper Report viewer in the SmartClient or as PDF in the WebClient. 
+	 * // To view the result of the customers report as PDF in the browser (NG client); in a headless client the PDF is written to the output file. 
 	 * // Note: the parameters argument is used to send additional parameters into the report. For example: 
 	 * // {pcustomerid: forms.customers.customer_id} to send just 1 parameter called pcustomerid, which contains the value 
 	 * // of dataprovider customer_id in the selected record on the customers form 
@@ -315,8 +248,7 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 * // o.pcustomerid = forms.customers.customer_id; 
 	 * // or: 
 	 * // var o = {pcustomerid: forms.customers.customer_id}; 
-	 * application.updateUI(); //to make sure the Servoy window doesn't grab focus after showing the Jasper Viewer var
-	 * ds = foundset.getDataSource(); 
+	 * var ds = foundset.getDataSource(); 
 	 * var d = ds.split('/); 
 	 * var myServer = d[1];
 	 * plugins.jasperReports.runReport(myServer, 'myCustomerReport.jasper',null,OUTPUT_FORMAT.VIEW,{pcustomerid: forms.customers.customer_id});
@@ -327,12 +259,7 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 * // i18n keys of Servoy can be used inside Jasper Reports using the $R{i18n-key} notation 
 	 * //plugins.jasperReports.runReport(myServer,'myCustomerReport.jasper',null,OUTPUT_FORMAT.VIEW,{pcustomerid: forms.customers.customer_id},'nl_NL');
 	 * 
-	 * // To print the result of the customers report in the SmartClient (to a specified printer), 
-	 * // the outputType should be specified as 'print' (OUTPUT_FORMAT.PRINT). 
-	 * // The third parameter can contain the name of the printer to  which the report needs to be printed 
-	 * // or can contain true (boolean value) to show a print dialog before printing. 
-	 * // If false (boolean value) or null is specified, it will print without showing the print dialog to the default printer. 
-	 * // Note: In the WebClient a PDF will be pushed to the Client when the outputType is specified as 'print' (OUTPUT_FORMAT.PRINT). 
+	 * // OUTPUT_FORMAT.PRINT also generates a PDF: in the NG client it is shown in the browser, where the user can print it. 
 	 * //plugins.jasperReports.runReport(myServer,'myCustomerReport.jasper',null,OUTPUT_FORMAT.PRINT,{pcustomerid: forms.customers.customer_id});
 	 * 
 	 * // To generate the report in the specified output format and save the result to 'myReport.html' in the root of the C drive: 
@@ -400,55 +327,11 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 */
 	public byte[] js_runReport(String inputType, Object reportDataSource, String inputOptions, String report, Object outputOptions, String outputType, Object parameters, String localeString, Boolean moveTableOfContent) throws Exception
 	{
-		return runReport(inputType, reportDataSource, inputOptions, report, outputOptions, outputType, parameters, localeString, Boolean.TRUE.equals(moveTableOfContent), false);
+		return runReport(inputType, reportDataSource, inputOptions, report, outputOptions, outputType, parameters, localeString, Boolean.TRUE.equals(moveTableOfContent));
 	}
 	
 	/**
-	 * @clonedesc js_runReport(String,Object,String,String,Object,String,Object,String,Boolean)
-	 * @sampleas js_runReport(String,Object,String,String,Object,String,Object,String,Boolean)
-	 * 
-	 * @param reportDataSource the server name or foundset to run the report on
-	 * @param report the report file (relative to the reports directory)
-	 * @param outputOptions the output file (must specify an absolute path) or null if not needed
-	 * @param outputType the output format; use the constants node for available output formats
-	 * @param parameters a parameter map to be used when running the report
-	 * @param localeString a string which indicates the locale
-	 * @param moveTableOfContent true in order to move the table of contents, false otherwise
-	 * @return the generated reported as a byte array
-	 * @throws Exception
-	 */
-	// public, but not scriptable - just for the corresponding Bean's usage
-	public byte[] runReportForBean(Object reportDataSource, String report, Object outputOptions, String outputType, Object parameters, String localeString, Boolean moveTableOfContent) throws Exception
-	{
-		return runReportForBean(null, reportDataSource, null, report, outputOptions, outputType, parameters, localeString, moveTableOfContent);
-	}
-	
-	/**
-	 * @clonedesc runReportForBean(Object, String, Object, String, Object, String, Boolean)
-	 * @sampleas runReportForBean(Object, String, Object, String, Object, String, Boolean)
-	 * 
-	 * @param inputType the type of the datasource, as one of the constants in INPUT_TYPE
-	 * @param reportDataSource the server name or foundset to run the report on
-	 * @param inputOptions additional input options (e.g. which node to iterate in the xml datasource document)
-	 * @param report the report file (relative to the reports directory)
-	 * @param outputOptions the output file (must specify an absolute path) or null if not needed
-	 * @param outputType the output format; use the constants node for available output formats
-	 * @param parameters a parameter map to be used when running the report
-	 * @param localeString a string which indicates the locale
-	 * @param moveTableOfContent true in order to move the table of contents, false otherwise 
-	 * 
-	 * @return the generated reported as a byte array
-	 * 
-	 * @throws Exception
-	 */
-	public byte[] runReportForBean(String inputType, Object reportDataSource, String inputOptions, String report, Object outputOptions, String outputType, Object parameters, String localeString, Boolean moveTableOfContent) throws Exception
-	{
-		return runReport(inputType, reportDataSource, inputOptions, report, outputOptions, outputType, parameters, localeString, Boolean.TRUE.equals(moveTableOfContent), true);
-	}
-
-	/**
-	 * @clonedesc runReportForBean(Object, String, Object, String, Object, String, Boolean)
-	 * @sampleas runReportForBean(Object, String, Object, String, Object, String, Boolean)
+	 * Runs the report and exports it.
 	 * 
 	 * @param inputType the type of the datasource, as one of the constants in INPUT_TYPE
 	 * @param reportDataSource the server name or foundset to run the report on
@@ -459,13 +342,12 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 * @param parameters a parameter map to be used when running the report
 	 * @param localeString a string which indicates the locale
 	 * @param moveTableOfContent true in order to move the table of contents, false otherwise
-	 * @param returnJustJasperPrint true if we want to use the current functin for the bean viewer functionality
 	 * 
 	 * @return the generated reported as a byte array
 	 * 
 	 * @throws Exception
 	 */
-	private byte[] runReport(String inputType, Object reportDataSource, String inputOptions, String reportName, Object outputOptions, String outputType, Object parameters, String localeString, boolean moveTableOfContent, boolean returnJustJasperPrint) throws Exception
+	private byte[] runReport(String inputType, Object reportDataSource, String inputOptions, String reportName, Object outputOptions, String outputType, Object parameters, String localeString, boolean moveTableOfContent) throws Exception
 	{
 		// Check if the directory.jasper.report setting has not yet been set.
 		String pluginReportsDirectory = plugin.getJasperReportsDirectory();
@@ -538,19 +420,7 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 						jp = moveTableOfContents(jp, iP);
 					}
 
-					byte[] resultExportedJasperReport = null;
-					if (returnJustJasperPrint)
-					{
-						// this is for the JasperViewerServoyBean
-						ByteArrayOutputStream baos = new ByteArrayOutputStream();
-						JRSaver.saveObject(jp, baos);
-						resultExportedJasperReport = baos.toByteArray();
-					}
-					else 
-					{
-						// all other export formats come here
-						resultExportedJasperReport = getExportedJasperReport(jasperReportService, jp, outputType, outputOptions, params, localeString, applicationType);
-					}
+					byte[] resultExportedJasperReport = getExportedJasperReport(jasperReportService, jp, outputType, outputOptions, params, localeString, applicationType);
 
 					return resultExportedJasperReport;
 					
@@ -659,8 +529,6 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 		
 		String type = outputType.toLowerCase();
 		String fileName = null;
-		String printerName = null;
-		boolean showPrintDialog = false;
 		// "nooutput" is true when (outputOptions == null)
 		
 		// process the output options
@@ -672,28 +540,21 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 		}
 		else if (outputOptions instanceof Boolean)
 		{
-			showPrintDialog = Utils.getAsBoolean(outputOptions);
-			auxArgs.put("SHOWPRINTDIALOG", showPrintDialog);
+			// the show-print-dialog flag of the (no longer supported) Smart Client printing
+			auxArgs.put("SHOWPRINTDIALOG", outputOptions);
 		}
-		else	
+		else    
 		{
 			if (outputOptions != null) 
 			{
 				// the map coming in here (new for XML/CSV dataources feature) 
 				if (outputOptions instanceof Map) 
 				{
+					// PRINTERNAME and SHOWPRINTDIALOG are ignored: printing to a printer was Smart Client only
 					auxArgs = (Map<String,Object>) JSArgumentsUnwrap.unwrapJSObject(outputOptions, plugin.getIClientPluginAccess());
-					if (auxArgs.containsKey("PRINTERNAME")) 
-					{
-						printerName = (String) auxArgs.get("PRINTERNAME");
-					}
 					if (auxArgs.containsKey("FILENAME"))
 					{
 						fileName = (String) auxArgs.get("FILENAME");
-					}
-					if (auxArgs.containsKey("SHOWPRINTDIALOG"))
-					{
-						showPrintDialog = (Boolean) auxArgs.get("SHOWPRINTDIALOG");
 					}
 				}
 				else
@@ -704,27 +565,12 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 			}
 		}
 		
-		// some backwards compatibility
-		if (type.startsWith("print") ) 
-		{ 
-			if ((fileName == null) || fileName.equalsIgnoreCase("true"))
-			{
-				fileName = null; 
-				showPrintDialog = true;
-			}
-			else if ((!showPrintDialog && fileName.equals("")) || fileName.equalsIgnoreCase("false") || fileName.equalsIgnoreCase("default"))
-			{
-				fileName = null; 
-				showPrintDialog = false;
-			}	
-			else 
-			{ 
-				if (printerName == null)
-				{
-					printerName = fileName;
-				}
-			}
-		}	
+		// some backwards compatibility: for print the output options used to be a show-print-dialog flag, not a file
+		if (type.startsWith(OUTPUT_FORMAT.PRINT) && fileName != null
+			&& (fileName.equals("") || fileName.equalsIgnoreCase("true") || fileName.equalsIgnoreCase("false") || fileName.equalsIgnoreCase("default")))
+		{
+			fileName = null;
+		}
 		
 		// this may occur when calling getExportedJasperReport from mergeReport with no params map
 		if (params == null) 
@@ -749,20 +595,15 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 			exporterParams.put("REPORT_FILE_LOCATION", new File(fileName).getParent());
 		}
 		
-		// 1. WebClient
-		if (isWebClient(applicationType))
-		{
-			exportResult = handleWebClientExport(jasperReportService, rawJasperPrint, type, outputOptions, fileName, exporterParams);
-		}
-		// 2. HeadlessClient
-		else if (applicationType == IClientPluginAccess.HEADLESS_CLIENT)
+		if (applicationType == IClientPluginAccess.HEADLESS_CLIENT)
 		{
 			exportResult = handleHeadlessClientExport(jasperReportService, rawJasperPrint, type, outputOptions, fileName, exporterParams);
 		}
-		// 3. SmartClient (default)
 		else
 		{
-			exportResult = handleSmartClientExport(jasperReportService, rawJasperPrint, type, outputOptions, fileName, showPrintDialog, localeString, exporterParams);
+			// NG client (the no longer supported Smart and Web Client take the same path):
+			// the result is shown in or downloaded by the browser, or saved to the output file
+			exportResult = handleWebClientExport(jasperReportService, rawJasperPrint, type, outputOptions, fileName, exporterParams);
 		}
 		Debug.trace("JasperTrace: JasperReport finished");
 		
@@ -832,133 +673,6 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 		
 		exportResult = JasperReportRunner.getJasperBytes(outputType, rawJasperPrint, jasperReportService.getCheckedExtraDirectoriesRelativePath(relativeExtraDirs), exporterParams);
 		saveByteArrayToFile(fileName, exportResult);
-		
-		return exportResult;
-	}
-	
-	/**
-	 * This method handles the smart client specific export. It also returns the exported report as a byte array.
-	 * 
-	 * @param jasperReportService the report service (client or server)
-	 * @param rawJasperPrint the raw (filled) jasper print to be exported
-	 * @param outputType the export type
-	 * @param outputOptions the output options (i.e. file name to export to or specific options for the print output type)
-	 * @param fileName the name of the file to export to or the printer name
-	 * @param showPrintDialog true if the system print dialog is shown; false otherwise 
-	 * @param localeString the locale identifying string
-	 * @param exporterParams the parameters for the exporter
-	 * 
-	 * @return the exported report as a byte array
-	 * 
-	 * @throws Exception
-	 */
-	private byte[] handleSmartClientExport(IJasperReportsService jasperReportService, JasperPrint rawJasperPrint, String outputType, Object outputOptions, String fileName, boolean showPrintDialog, String localeString, Map<String, Object> exporterParams) throws Exception
-	{
-		byte[] exportResult = null;
-		
-		// a. SmartClient "view"
-		if (outputType.startsWith(OUTPUT_FORMAT.VIEW))
-		{
-			CustomizedJasperViewer jasperviewer;
-			if (localeString != null)
-			{
-				jasperviewer = new CustomizedJasperViewer(rawJasperPrint, false, new Locale(localeString));
-			}
-			else
-			{
-				jasperviewer = new CustomizedJasperViewer(rawJasperPrint, false);
-			}
-
-			// add our own preferences to the customized jasper viewer
-			if (viewerExportFormats != null) setViewerSaveContributors(jasperviewer.getJRViewer(), viewerExportFormats);
-			if (viewerTitle != null) jasperviewer.setTitle(viewerTitle);
-			if (viewerIconURL != null)
-			{
-				URL mediaURL = null;
-				try
-				{
-					mediaURL = new URL(viewerIconURL);
-				}
-				catch (MalformedURLException ex)
-				{
-					// fallback to media:///
-					try
-					{
-						mediaURL = new URL("media:///" + viewerIconURL);
-					}
-					catch (MalformedURLException ex1)
-					{
-						Debug.error(ex1);
-					}
-				}
-				if (mediaURL != null) jasperviewer.setIconImage(new ImageIcon(mediaURL).getImage());
-			}
-
-			if (rawJasperPrint != null && rawJasperPrint.getPages() != null && rawJasperPrint.getPages().size() > 0)
-			{
-				jasperviewer.setVisible(true);
-				jasperviewer.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-			}
-			else
-			{
-				jasperviewer.dispose();
-			}
-		}
-		// b. SmartClient "print". Printing only supported in SC. Printing in WC handled previously though PDF push.
-		else if (outputType.startsWith(OUTPUT_FORMAT.PRINT))
-		{
-			// Shows print dialog before printing (if arg is true/"true")
-			if (showPrintDialog || fileName.equalsIgnoreCase("true") || fileName == null)
-			{
-				JasperPrintManager.printReport(rawJasperPrint, true);
-			}
-			// Skips print dialog (if arg is false/"false" or null)
-			else if ((!showPrintDialog && fileName.equals("")) // also equivalent to arg == null
-					|| fileName.equalsIgnoreCase("false") || fileName.equalsIgnoreCase("default"))
-			{
-				JasperPrintManager.printReport(rawJasperPrint, false);
-			}
-			// Assumes parameter file contains a printerName
-			else
-			{
-				Debug.trace("JasperTrace: printer: " + fileName);
-				PrinterJob printJob = PrinterJob.getPrinterJob();
-				// fix for bug ID 6255588 from Sun bug database
-				initPrinterJobFields(printJob);
-				/*
-				 * or another workaround try { printerJob.setPrintService (printerJob.getPrintService()); } catch (PrinterException e) {}
-				 */
-
-				if (setPrintService(printJob, fileName))
-				{
-					JasperReportsPrinter.printPages(rawJasperPrint, printJob);
-				}
-				else
-				{
-					Debug.trace("JasperTrace: unable to specify printer: " + fileName);
-				}
-			}
-		}
-		// c. SmartClient other output formats
-		else
-		{
-			// check if we must force the export on the client
-			if (forceClientSideExporting(outputType)) 
-			{
-				// in some cases we must render on the client, so that resource paths are correctly created (i.e. html/xhtml extra folders..)
-				exportResult = JasperReportRunner.getJasperBytes(outputType, rawJasperPrint ,jasperReportService.getCheckedExtraDirectoriesRelativePath(relativeExtraDirs), exporterParams);
-			} 
-			else
-			{
-				// the following will be executed on the server (!)
-				exportResult = jasperReportService.getJasperBytes(plugin.getIClientPluginAccess().getClientID(), outputType, rawJasperPrint, relativeExtraDirs, exporterParams);
-			}
-			
-			if (outputOptions != null)
-			{
-				saveByteArrayToFile(fileName, exportResult);
-			}
-		}
 		
 		return exportResult;
 	}
@@ -1161,19 +875,6 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 
 	}
 	
-	/**
-	 * In some situations, as html/xhtml exporting with additional resources, more files/folders need to be created
-	 * on the client. This is needed for storing references or the additional resources themselves on the client,
-	 * in order for the proper displaying of the html report. 
-	 * Do note, that normally, exporting is done server-side. (this problem is not present for a Developer debug smart client)
-	 * @param type the export type for which we need to defer rendering to the client
-	 * @return true if exporting is to be done on the client, else will done on the server (or same client for the Developer) 
-	 */
-	private boolean forceClientSideExporting(String type) 
-	{
-		return type.equalsIgnoreCase(OUTPUT_FORMAT.HTML) || type.equalsIgnoreCase(OUTPUT_FORMAT.XHTML);
-	}
-
 	public void saveByteArrayToFile(String filename, byte[] buffertje) throws Exception
 	{
 		if (filename != null && filename.trim().length() > 0)
@@ -1612,9 +1313,11 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 		// DO NOTHING. READ ONLY PROPERTY.
 	}
 
-	/*
+	/**
 	 * Feature request from <a href= "http://code.google.com/p/servoy-jasperreports-plugin/issues/detail?id=35" >Google issue 35</a>.
+	 * @deprecated the Smart Client viewer is no longer supported (the plugin runs in the NG and headless client); this property has no effect
 	 */
+	@Deprecated
 	public void js_setViewerExportFormats(String[] saveContribs) throws Exception
 	{
 		viewerExportFormats = saveContribs;
@@ -1622,7 +1325,9 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 
 	/**
 	 * @param viewerTitle the viewer's title text
+	 * @deprecated the Smart Client viewer is no longer supported (the plugin runs in the NG and headless client); this property has no effect
 	 */
+	@Deprecated
 	public void js_setViewerTitle(String viewerTitle)
 	{
 		this.viewerTitle = viewerTitle;
@@ -1634,7 +1339,9 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 * @sample 
 	 * plugins.jasperReports.viewerTitle = 'My Title'
 	 * 
+	 * @deprecated the Smart Client viewer is no longer supported (the plugin runs in the NG and headless client); this property has no effect
 	 */
+	@Deprecated
 	public String js_getViewerTitle()
 	{
 		return viewerTitle;
@@ -1642,7 +1349,9 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 
 	/**
 	 * @param viewerIconURL icon URL
+	 * @deprecated the Smart Client viewer is no longer supported (the plugin runs in the NG and headless client); this property has no effect
 	 */
+	@Deprecated
 	public void js_setViewerIconURL(String viewerIconURL)
 	{
 		this.viewerIconURL = viewerIconURL;
@@ -1654,68 +1363,12 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 * @sample 
 	 * plugins.jasperReports.viewerIconURL = 'myIcon.jpg'
 	 * 
+	 * @deprecated the Smart Client viewer is no longer supported (the plugin runs in the NG and headless client); this property has no effect
 	 */
+	@Deprecated
 	public String js_getViewerIconURL()
 	{
 		return viewerIconURL;
-	}
-
-	/**
-	 * Sets the save contributors for the JasperViewer's JRViewer instance.
-	 * 
-	 * @param jrv the JRViewer for which we set the save contributors
-	 * @param saveContributors the save contributors to be set; the first one will be the (default) first one in the
-	 * "Save as type" list of the "Save" dialog.
-	 */
-	public static void setViewerSaveContributors(javax.swing.JPanel jrv, String[] saveContributors)
-	{
-
-		List<String> defContribs = new ArrayList<String>();
-		for (String s : saveContributors)
-		{
-			if (OUTPUT_FORMAT.PDF.equals(s)) defContribs.add("net.sf.jasperreports.view.save.JRPdfSaveContributor");
-			else if (OUTPUT_FORMAT.JRPRINT.equals(s)) defContribs.add("net.sf.jasperreports.view.save.JRPrintSaveContributor");
-			else if (OUTPUT_FORMAT.ODT.equals(s)) defContribs.add("net.sf.jasperreports.view.save.JROdtSaveContributor");
-			else if (OUTPUT_FORMAT.RTF.equals(s)) defContribs.add("net.sf.jasperreports.view.save.JRRtfSaveContributor");
-			else if (OUTPUT_FORMAT.HTML.equals(s)) defContribs.add("net.sf.jasperreports.view.save.JRHtmlSaveContributor");
-			else if (OUTPUT_FORMAT.XLS_1_SHEET.equals(s)) defContribs.add("net.sf.jasperreports.view.save.JRSingleSheetXlsSaveContributor");
-			else if (OUTPUT_FORMAT.XLS.equals(s)) defContribs.add("net.sf.jasperreports.view.save.JRMultipleSheetsXlsSaveContributor");
-			else if (OUTPUT_FORMAT.CSV.equals(s)) defContribs.add("net.sf.jasperreports.view.save.JRCsvSaveContributor");
-			else if (OUTPUT_FORMAT.XML.equals(s)) defContribs.add("net.sf.jasperreports.view.save.JRXmlSaveContributor");
-			else if (OUTPUT_FORMAT.DOCX.equals(s)) defContribs.add("net.sf.jasperreports.view.save.JRDocxSaveContributor");
-			else if ("xml_embd_img".equals(s)) defContribs.add("net.sf.jasperreports.view.save.JREmbeddedImagesXmlSaveContributor");
-		}
-
-		// the default save contributors
-		String[] DEFAULT_CONTRIBUTORS = new String[defContribs.size()];
-		DEFAULT_CONTRIBUTORS = defContribs.toArray(DEFAULT_CONTRIBUTORS);
-
-		JRSaveContributor[] jrSaveContribs = new JRSaveContributor[DEFAULT_CONTRIBUTORS.length];
-		for (int i = 0; i < DEFAULT_CONTRIBUTORS.length; i++)
-		{
-			try
-			{
-				Class<? extends JRSaveContributor> saveContribClass = (Class<? extends JRSaveContributor>) JRClassLoader.loadClassForName(DEFAULT_CONTRIBUTORS[i]);
-				ResourceBundle jrViewerResBundel = ResourceBundle.getBundle("net/sf/jasperreports/view/viewer", jrv.getLocale());
-				Constructor<? extends JRSaveContributor> constructor = saveContribClass.getConstructor(new Class[] { Locale.class, ResourceBundle.class });
-				JRSaveContributor saveContrib = constructor.newInstance(new Object[] { jrv.getLocale(), jrViewerResBundel });
-				jrSaveContribs[i] = saveContrib;
-			}
-			catch (Exception e)
-			{
-				Debug.error(e);
-			}
-		}
-
-		// unfortunately "setSaveContributors" has been moved to the toolbar,
-		// and there is no better way to have access to it, then finding it in the panel
-		for(int i = 0; i < jrv.getComponentCount(); i++)
-		{
-			if(jrv.getComponent(i) instanceof JRViewerToolbar)
-			{
-				((JRViewerToolbar)jrv.getComponent(i)).setSaveContributors(jrSaveContribs);
-			}
-		}
 	}
 
 	/**
@@ -1733,7 +1386,9 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 * plugins.jasperReports.viewerExportFormats = [OUTPUT_FORMAT.PDF, OUTPUT_FORMAT.RTF, 'xml_embd_img'];
 	 * 
 	 * @return the list of desired export formats; the first one will be the default export format.
+	 * @deprecated the Smart Client viewer is no longer supported (the plugin runs in the NG and headless client); this property has no effect
 	 */
+	@Deprecated
 	public String[] js_getViewerExportFormats() throws Exception
 	{
 		return viewerExportFormats;
@@ -1913,10 +1568,5 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 		}
 
 		return aux;
-	}
-	
-	private static boolean isWebClient(int applicationType)
-	{
-		return (applicationType == IClientPluginAccess.WEB_CLIENT) || (applicationType == 9);	// 9 = NGClient
 	}
 }

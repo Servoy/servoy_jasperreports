@@ -111,6 +111,13 @@ class ReportPathsTest
 	}
 
 	@Test
+	void adjustFileAlwaysUsesForwardSlashes()
+	{
+		assertEquals("c:/servoy/reports/sub/r.jrxml", JasperReportsServer.adjustFile("c:\\servoy\\reports\\sub/r.jrxml"));
+		assertEquals("/opt/reports/r.jrxml", JasperReportsServer.adjustFile("/opt/reports/r.jrxml"));
+	}
+
+	@Test
 	void nullArgumentsAreRejected()
 	{
 		assertThrows(SecurityException.class, () -> ReportPaths.resolveInside(null, "a"));
