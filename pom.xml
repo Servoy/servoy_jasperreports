@@ -238,6 +238,13 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.4</version>
+                <configuration>
+                    <systemPropertyVariables>
+                        <!-- a test that blocks (for instance on ApplicationServerRegistry.get() without a server) fails instead of hanging the build -->
+                        <junit.jupiter.execution.timeout.default>60 s</junit.jupiter.execution.timeout.default>
+                        <java.awt.headless>true</java.awt.headless>
+                    </systemPropertyVariables>
+                </configuration>
             </plugin>
             <!-- JaCoCo: the agent records runtime coverage during the tests; the report is bound to the
                  test phase (the GitHub workflow runs 'package', not 'verify') and writes

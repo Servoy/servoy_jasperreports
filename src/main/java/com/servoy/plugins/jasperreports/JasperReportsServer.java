@@ -32,14 +32,13 @@
  */
 package com.servoy.plugins.jasperreports;
 
-import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileFilter;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.rmi.RemoteException;
 import java.sql.Connection;
 import java.util.ArrayList;
@@ -124,83 +123,50 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 		
 		if (!hasAccess(clientID)) return null;
 		
-		JasperReport jasperReport = null;
-
 		if (report == null) {
 			throw new IllegalArgumentException("No jasperReport <null> has been found or loaded");
 		}
 
-		String servoyDir = System.getProperty("user.dir");
-		while (servoyDir.indexOf('\\') != -1) {
-			servoyDir = servoyDir.replace('\\', '/');
-		}
-
 		Debug.trace("JasperTrace: Directory: " + repdir);
 
-		// make directory unix style
-		String jasperDirectory = repdir;
-		while (jasperDirectory.indexOf('\\') != -1) {
-			jasperDirectory = jasperDirectory.replace('\\', '/');
-		}
+		// make directory and report unix style
+		String jasperDirectory = JasperReportRunner.adjustFileUnix(repdir);
+		report = JasperReportRunner.adjustFileUnix(report);
 
-		// make report unix style
-		while (report.indexOf('\\') != -1) {
-			report = report.replace('\\', '/');
-		}
-		
-		//check if report is inside report directory
-		String repSrc = jasperDirectory + (jasperDirectory.endsWith("/") ? "" : "/")+ report;
-		if (fileIsOutsideReportsDirectory(new File(repSrc), jasperDirectory))
+		// the report must be inside the report directory
+		File reportSource;
+		try {
+			reportSource = ReportPaths.resolveInside(jasperDirectory, report);
+		} catch (SecurityException e) {
 			throw new IllegalArgumentException("No jasperReport " + report + " has been found or loaded in directory " + jasperDirectory);
-		
-		// First, try absolute
-		String reportCompiled = new String(report);
-		if (reportCompiled.endsWith("jrxml"))
-			reportCompiled = reportCompiled.substring(0, reportCompiled.length() - 5) + "jasper";
-		else if (reportCompiled.endsWith("jasper"))
-			reportCompiled = new String(reportCompiled);
-
-		// Try relative
-		File tempFile = new File(reportCompiled);
-		if (!tempFile.exists() || !tempFile.isFile()) {
-			if (jasperDirectory.endsWith("/"))
-				reportCompiled = jasperDirectory + reportCompiled;
-			else
-				reportCompiled = jasperDirectory + '/' + reportCompiled;
-			tempFile = new File(reportCompiled);
 		}
-		if (tempFile.exists()) {
-			jasperReport = (JasperReport) JRLoader.loadObjectFromFile(reportCompiled);
-		} else {
 
-			String reportSource = new String(report);
+		// a compiled .jasper file next to the .jrxml is used first
+		File reportCompiled = reportSource;
+		String sourceName = reportSource.getName();
+		if (sourceName.endsWith("jrxml")) {
+			reportCompiled = new File(reportSource.getParentFile(), sourceName.substring(0, sourceName.length() - 5) + "jasper");
+		}
 
-			tempFile = new File(reportSource);
-			if (!tempFile.exists() || !tempFile.isFile()) {
-				if (jasperDirectory.endsWith("/"))
-					reportSource = jasperDirectory + reportSource;
-				else
-					reportSource = jasperDirectory + '/' + reportSource;
-				tempFile = new File(reportSource);
-			}
+		JasperReport jasperReport = null;
+		if (reportCompiled.isFile()) {
+			jasperReport = (JasperReport) JRLoader.loadObject(reportCompiled);
+		} else if (reportSource.isFile()) {
 			Debug.trace("JasperDebug: find source " + reportSource);
-
-			if (tempFile.exists()) {
-				// switch to the client classloader when loading the report source (needed for spring to properly load fontextensions in webclient)
-				ClassLoader savedCl = Thread.currentThread().getContextClassLoader();
-				JasperDesign jasperDesign = null;
-				try {
-					Thread.currentThread().setContextClassLoader(JasperReportRunner.class.getClassLoader()); // get the client class loader (is this "bulletproof"?)
-					jasperDesign = JRXmlLoader.load(reportSource);
-				} finally {
-					Thread.currentThread().setContextClassLoader(savedCl);
-				}
-				if (jasperDesign != null) {
-					jasperReport = JasperCompileManager.compileReport(jasperDesign);
-				}
-			} else {
-				throw new IllegalArgumentException("No jasperReport " + report + " has been found or loaded in directory " + jasperDirectory);
+			// switch to the client classloader when loading the report source (needed for spring to properly load fontextensions in webclient)
+			ClassLoader savedCl = Thread.currentThread().getContextClassLoader();
+			JasperDesign jasperDesign = null;
+			try {
+				Thread.currentThread().setContextClassLoader(JasperReportRunner.class.getClassLoader()); // get the client class loader (is this "bulletproof"?)
+				jasperDesign = JRXmlLoader.load(reportSource);
+			} finally {
+				Thread.currentThread().setContextClassLoader(savedCl);
 			}
+			if (jasperDesign != null) {
+				jasperReport = JasperCompileManager.compileReport(jasperDesign);
+			}
+		} else {
+			throw new IllegalArgumentException("No jasperReport " + report + " has been found or loaded in directory " + jasperDirectory);
 		}
 
 		if (jasperReport == null) {
@@ -239,20 +205,6 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 				JasperReportsProvider.jasperReportsLocalClientID.set(null);
 			}
 		}
-	}
-
-	private String getAbsolutePath(String path, String relativeDir)
-	{
-		// Check if file is relative or absolute
-		File tempFile = new File(path);
-		if (!tempFile.isAbsolute()) {
-			if (relativeDir.endsWith("/"))
-				path = relativeDir + path;
-			else
-				path = relativeDir + '/' + path;
-		}
-
-		return path;
 	}
 
 	public boolean jasperCompile(String clientID, String report, String destination, String repdir) throws Exception {
@@ -297,33 +249,31 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 		// make directory unix style
 		String jasperDirectory = JasperReportRunner.adjustFileUnix(repdir);
 
-		// make report unix style
-		report = JasperReportRunner.adjustFileUnix(report);
-
-		report = getAbsolutePath(report, jasperDirectory);
-		File tempFile = new File(report);
-
-		if (fileIsOutsideReportsDirectory(tempFile, jasperDirectory))
+		// the report must be inside the report directory
+		File reportFile;
+		try {
+			reportFile = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(report));
+		} catch (SecurityException e) {
 			throw new IllegalArgumentException("No jasperReport " + report + " has been found or loaded");
+		}
 		
-		if (tempFile.exists()) {
+		if (reportFile.exists()) {
 			if (destination == null)
-				compiledFile = JasperCompileManager.compileReportToFile(report);
+				compiledFile = JasperCompileManager.compileReportToFile(reportFile.getPath());
 			else
 			{
-				// make the destination unix style
-				destination = JasperReportRunner.adjustFileUnix(destination);
-
-				// make absolute path
-				destination = getAbsolutePath(destination, jasperDirectory);
-				if (fileIsOutsideReportsDirectory(new File(destination), jasperDirectory))
+				// the destination must be inside the report directory as well
+				File destinationFile;
+				try {
+					destinationFile = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(destination));
+				} catch (SecurityException e) {
 					throw new IllegalArgumentException("Writing to " + destination + " is not allowed");
+				}
 
 				//compile the report;
-				JasperCompileManager.compileReportToFile(report, destination);
+				JasperCompileManager.compileReportToFile(reportFile.getPath(), destinationFile.getPath());
 
-				File tempDestFile = new File(destination);
-				if (tempDestFile.exists()) compiledFile = destination;
+				if (destinationFile.exists()) compiledFile = destinationFile.getPath();
 			}
 		} else {
 			throw new IllegalArgumentException("No jasperReport " + report + " has been found or loaded in directory " + jasperDirectory);
@@ -341,20 +291,20 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 		// make directory unix style
 		String jasperDirectory = JasperReportRunner.adjustFileUnix(repdir);
 
-		String report = JasperReportRunner.adjustFileUnix(jasperDirectory + '/' + filenm);
-
-		File file = new File(report);
-		if (fileIsOutsideReportsDirectory(file, jasperDirectory))
+		File file;
+		try {
+			file = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(filenm));
+		} catch (SecurityException e) {
 			throw new IllegalArgumentException("Jasper writefile: File " + filenm + " is illegal");
+		}
 		if (file.exists() && !file.canWrite())
 			throw new IOException("Jasper writefile: File " + filenm + " can't be written");
 		file.createNewFile();
 		if (!file.isFile())
 			throw new IOException("Jasper writefile: File " + filenm + " is illegal");
-		FileOutputStream fileoutputstream = new FileOutputStream(file);
-		fileoutputstream.write((byte[]) obj);
-		if (fileoutputstream != null)
-			fileoutputstream.close();
+		try (FileOutputStream fileoutputstream = new FileOutputStream(file)) {
+			fileoutputstream.write((byte[]) obj);
+		}
 		return true;
 	}
 	
@@ -366,11 +316,13 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 		
 		// make directory unix style
 		String jasperDirectory = JasperReportRunner.adjustFileUnix(repdir);
-		String report = JasperReportRunner.adjustFileUnix(jasperDirectory + '/' + filenm);
-		File file = new File(report);
-		
-		if (fileIsOutsideReportsDirectory(file, jasperDirectory))
+
+		File file;
+		try {
+			file = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(filenm));
+		} catch (SecurityException e) {
 			throw new IllegalArgumentException("Jasper deleteFile: File " + filenm + " is illegal");
+		}
 
 		if (!file.exists())
 			throw new IOException("Jasper deleteFile: File " + filenm + " does not exist");
@@ -386,13 +338,6 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 		return true;
 	}
 
-	private boolean fileIsOutsideReportsDirectory(File f, String reportDirectory) throws IOException
-	{
-		String unixFilePath = JasperReportRunner.adjustFileUnix(f.getCanonicalPath());
-		if (!unixFilePath.startsWith(JasperReportRunner.adjustFileUnix(reportDirectory))) return true;
-		else return false;
-	}
-	
 	public byte[] readFile(String clientID, String filenm, String repdir) throws Exception {
 		
 		if (!hasAccess(clientID)) return null;
@@ -401,11 +346,12 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 		repdir = getCheckedRelativeReportsPath(repdir);
 		String jasperDirectory = JasperReportRunner.adjustFileUnix(repdir);
 
-		String report = JasperReportRunner.adjustFileUnix(jasperDirectory + '/' + filenm);
-
-		File file = new File(report);
-		if (fileIsOutsideReportsDirectory(file, jasperDirectory))
+		File file;
+		try {
+			file = ReportPaths.resolveInside(jasperDirectory, JasperReportRunner.adjustFileUnix(filenm));
+		} catch (SecurityException e) {
 			throw new IllegalArgumentException("Jasper readfile: File " + filenm + " is illegal");
+		}
 		if (!file.exists())
 			throw new IllegalArgumentException("Jasper readfile: File " + filenm + " not found");
 		if (!file.isFile())
@@ -413,30 +359,9 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 		if (!file.canRead())
 			throw new IllegalArgumentException("Jasper readfile: File " + filenm + " can't be read");
 
-		byte buffer[] = new byte[(int) file.length()];
-		BufferedInputStream input = new BufferedInputStream(new FileInputStream(file));
-		try {
-			input.read(buffer, 0, buffer.length);
-		}
-		finally {
-			input.close();
-		}
-		return buffer;
+		return Files.readAllBytes(file.toPath());
 	}
 
-	private boolean checkParentDir(File f, File defaultFolder)
-	{
-		if (f == null) return false;
-		if (defaultFolder.equals(f) || defaultFolder.equals(f.getParentFile()))
-		{
-			return true;
-		}
-		else
-		{
-			return checkParentDir(f.getParentFile(), defaultFolder);
-		}
-	}
-	
 	private String absolutePathFormatting(String path) throws IOException
 	{
 		if (System.getProperty("os.name").startsWith("Windows"))
@@ -456,29 +381,20 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 	 */
 	public String getCheckedRelativeReportsPath(String pathToReportDir) throws RemoteException, Exception {
 
-		if (getReportDirectory() == null) throw new FileNotFoundException("Report directory not found");
+		String reportDirectory = getReportDirectory();
+		if (reportDirectory == null) throw new FileNotFoundException("Report directory not found");
 		
-		if (pathToReportDir == null || pathToReportDir.length() == 0) return getReportDirectory();
+		if (pathToReportDir == null || pathToReportDir.length() == 0) return reportDirectory;
 
-		pathToReportDir = absolutePathFormatting(pathToReportDir);
-		if (pathToReportDir.startsWith(getReportDirectory())) 
-		{
-			if (!(new File(pathToReportDir)).exists()) throw new FileNotFoundException("Relative path to report directory not found");
-			else return adjustFile(pathToReportDir);
-		}
-		else 
-		{
+		File dir;
+		try {
+			dir = ReportPaths.resolveInside(reportDirectory, pathToReportDir);
+		} catch (SecurityException e) {
 			if ((new File(pathToReportDir)).isAbsolute()) throw new SecurityException("Absolute directory setting not allowed");
-			
-			File dir = new File(getReportDirectory(), pathToReportDir);
-			File parent = new File(getReportDirectory());
-			if (!checkParentDir(dir.getCanonicalFile(), parent))
-			{
-				throw new SecurityException(pathToReportDir + " is not a valid path in the report directory");
-			}
-			if (!dir.exists()) throw new FileNotFoundException("Relative path to report directory not found");
-			else return adjustFile(dir.getCanonicalPath()); 
+			throw new SecurityException(pathToReportDir + " is not a valid path in the report directory");
 		}
+		if (!dir.exists()) throw new FileNotFoundException("Relative path to report directory not found");
+		return adjustFile(dir.getPath());
 	}
 	
 	/**
@@ -535,52 +451,55 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 	 */
 	public String getCheckedExtraDirectoriesRelativePath(String relativePathsToExtraDirs) throws RemoteException, Exception {
 		
-		if (getExtraDirectories() == null)
+		String serverExtraDirs = getExtraDirectories();
+		if (serverExtraDirs == null)
 		{
-			// extra directories not set 
-			if (relativePathsToExtraDirs != null)
-			{
-				// trying to set to some path, but with no server side extra dirs => exception
-				if (relativePathsToExtraDirs.length() > 0) throw new FileNotFoundException("Extra directories not set");
-				else if ("".equals(relativePathsToExtraDirs)) return null;
-			}
-			else return null;
+			// extra directories not set; trying to set to some path, but with no server side extra dirs => exception
+			if (relativePathsToExtraDirs != null && relativePathsToExtraDirs.length() > 0) throw new FileNotFoundException("Extra directories not set");
+			return null;
 		}
 			
-		if (relativePathsToExtraDirs == null || relativePathsToExtraDirs.length() == 0) return getExtraDirectories();
+		if (relativePathsToExtraDirs == null || relativePathsToExtraDirs.length() == 0) return serverExtraDirs;
 		
-		// format all relative extra paths
-		String[] xtraPaths = relativePathsToExtraDirs.split(",");
-		String[] extraDirs = getExtraDirectories().split(",");
-		for (String xtradir : extraDirs)
+		// every relative path must be inside one of the server side extra directories
+		List<String> result = new ArrayList<String>();
+		for (String relpath : relativePathsToExtraDirs.split(","))
 		{
-			xtradir = adjustFile(absolutePathFormatting(xtradir));
-			for (String relpath : xtraPaths)
+			relpath = relpath.trim();
+			if (relpath.length() == 0) continue;
+
+			String found = null;
+			boolean insideAny = false;
+			for (String xtradir : serverExtraDirs.split(","))
 			{
-				relpath = adjustFile(absolutePathFormatting(relpath));
-				if (relpath.startsWith(xtradir))
-				{
-					if (!(new File(relpath)).exists()) throw new FileNotFoundException("Relative path to extra directory not found");
-					else return relpath;
+				xtradir = xtradir.trim();
+				if (xtradir.length() == 0) continue;
+				File dir;
+				try {
+					dir = ReportPaths.resolveInside(xtradir, relpath);
+				} catch (SecurityException e) {
+					continue; // not inside this extra directory
 				}
-				else
+				insideAny = true;
+				if (dir.exists())
 				{
-					if ((new File(relpath)).isAbsolute()) throw new SecurityException("Absolute directory setting on server not allowed");
-					
-					File dir = new File(xtradir, relpath);
-					if (!dir.exists()) throw new FileNotFoundException("Relative path to extra directory not found");
-					
-					File parent = new File(xtradir);
-					if (!checkParentDir(dir.getCanonicalFile(),parent))
-					{
-						throw new SecurityException(relpath + " is not a valid path in any extra directory");
-					}
-					return adjustFile(dir.getCanonicalPath());
+					found = adjustFile(dir.getPath());
+					break;
 				}
 			}
+			if (found == null)
+			{
+				if (!insideAny)
+				{
+					if ((new File(relpath)).isAbsolute()) throw new SecurityException("Absolute directory setting on server not allowed");
+					throw new SecurityException(relpath + " is not a valid path in any extra directory");
+				}
+				throw new FileNotFoundException("Relative path to extra directory not found");
+			}
+			result.add(found);
 		}
 		
-		return null;
+		return result.isEmpty() ? null : String.join(",", result);
 	}
 	
 	/**
@@ -701,6 +620,7 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 	}
 
 	public String[] getReports(String clientID, String filePattern) throws Exception {
+		if (!hasAccess(clientID)) return null;
 		String reportsdir = getReportDirectory();
 		List<File> files = getFileListing(new File(reportsdir), filePattern);
 		return getListOfFiles(files);
@@ -727,6 +647,7 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 	}
 	
 	public String[] getReports(String clientID, boolean compiled, boolean uncompiled) throws Exception {
+		if (!hasAccess(clientID)) return null;
 		String reportsdir = getReportDirectory();
 		List<File> files = getFileListing(new File(reportsdir), compiled, uncompiled);
 		return getListOfFiles(files);
@@ -855,50 +776,49 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 	}
 
 	/**
-	 * TODO: add security checks
+	 * Loads an image from one of the server side extra directories.
 	 */
 	public byte[] loadImage(String clientID, String img) throws Exception {
 		
-		String filePath2LoadFrom = getFilePathToLoadFrom(img);
-		if (filePath2LoadFrom == null) throw new IllegalArgumentException("No image file: " + img + " has been found in extra resources directories");
+		if (!hasAccess(clientID)) return null;
 		
-		Debug.trace("JasperTrace: Loading image file '" + filePath2LoadFrom + "'");
+		File file = getFileToLoadFrom(img);
+		if (file == null) throw new IllegalArgumentException("No image file: " + img + " has been found in extra resources directories");
 		
-		return JRLoader.loadBytes(new File(filePath2LoadFrom));
+		Debug.trace("JasperTrace: Loading image file '" + file + "'");
+		
+		return JRLoader.loadBytes(file);
 	}
 	
 	/**
-	 * TODO: add security checks
+	 * Loads a (sub)report from the server side report directory.
 	 */
 	public JasperReport loadReport(String clientID, String location) throws Exception {
 
+		if (!hasAccess(clientID)) return null;
+		
 		String repDir = getReportDirectory();
-		String filePath2LoadFrom = null;
 		
 		if (new File(location).isAbsolute())
 		{
 			Debug.warn("Location '" + location + "' designates an absolute pathname; please use a relative pathname.");
-			filePath2LoadFrom = location;
-		}
-		else
-		{
-			location = JasperReportRunner.adjustFileUnix(location);
-			filePath2LoadFrom = repDir + (repDir.endsWith("/") ? "" : "/") + location;
 		}
 		
-		if (fileIsOutsideReportsDirectory(new File(filePath2LoadFrom), repDir))
-		{
-			throw new IllegalArgumentException("No jasperReport " + location + " has been found or loaded in directory " + getReportDirectory());
+		File file;
+		try {
+			file = ReportPaths.resolveInside(repDir, JasperReportRunner.adjustFileUnix(location));
+		} catch (SecurityException e) {
+			throw new IllegalArgumentException("No jasperReport " + location + " has been found or loaded in directory " + repDir);
 		}
 		
-		Debug.trace("JasperTrace: Loading report '" + filePath2LoadFrom + "'");
+		Debug.trace("JasperTrace: Loading report '" + file + "'");
 
-		if (filePath2LoadFrom.toLowerCase().endsWith(".jrxml"))
+		if (file.getName().toLowerCase().endsWith(".jrxml"))
 		{
-			return JasperCompileManager.compileReport(filePath2LoadFrom);
+			return JasperCompileManager.compileReport(file.getPath());
 		}
 		
-		final Object obj = JRLoader.loadObjectFromFile(filePath2LoadFrom);
+		final Object obj = JRLoader.loadObject(file);
 		if (obj instanceof JasperReport) {
 			return (JasperReport) obj;
 		}
@@ -906,48 +826,50 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 	}
 	
 	/**
-	 * 
+	 * Loads a style template from one of the server side extra directories.
 	 */
 	public JRTemplate loadTemplate(String clientID, String name) throws Exception {
 		
-		String filePath2LoadFrom = getFilePathToLoadFrom(name);
-		if (filePath2LoadFrom == null) throw new IllegalArgumentException("No template file: " + name + " has been found in extra resources directories");
+		if (!hasAccess(clientID)) return null;
 		
-		Debug.trace("JasperTrace: Loading template file '" + filePath2LoadFrom + "'");
+		File file = getFileToLoadFrom(name);
+		if (file == null) throw new IllegalArgumentException("No template file: " + name + " has been found in extra resources directories");
 		
-		return JRXmlTemplateLoader.load(filePath2LoadFrom);
+		Debug.trace("JasperTrace: Loading template file '" + file + "'");
+		
+		return JRXmlTemplateLoader.load(file);
 	}
 	
-	private String getFilePathToLoadFrom(String resourceName) throws Exception
+	/**
+	 * Finds a resource in the server side extra directories; the first extra directory that contains it wins.
+	 * 
+	 * @return the file, or null if it is not inside any of the extra directories
+	 */
+	private File getFileToLoadFrom(String resourceName) throws Exception
 	{
-		boolean absolute = false;
 		if (new File(resourceName).isAbsolute())
 		{
-			absolute = true;
 			Debug.warn("Location '" + resourceName + "' designates an absolute pathname; please use a relative pathname.");
 		}
 		
-		String filePath2LoadFrom = null;
-		boolean foundTemplate = false;
 		String extraDirectories = this.getExtraDirectories();
-		if (extraDirectories != null)
+		if (extraDirectories == null) return null;
+		
+		for (String xtraDir : extraDirectories.split(","))
 		{
-			String[] xtraDirs = extraDirectories.split(",");
-			for (String xtraDir : xtraDirs)
+			xtraDir = xtraDir.trim();
+			if (xtraDir.length() == 0) continue;
+			try
 			{
-				xtraDir = JasperReportRunner.adjustFileUnix(absolutePathFormatting(xtraDir));
-				filePath2LoadFrom = (absolute ? resourceName : xtraDir + (xtraDir.endsWith("/") ? "" : "/") + resourceName);
-				File file = new File(filePath2LoadFrom);
-				if (!fileIsOutsideReportsDirectory(file, xtraDir) && file.exists())
-				{
-					foundTemplate = true;
-					break;
-				}
+				File file = ReportPaths.resolveInside(xtraDir, JasperReportRunner.adjustFileUnix(resourceName));
+				if (file.exists()) return file;
+			}
+			catch (SecurityException e)
+			{
+				// not inside this extra directory, try the next one
 			}
 		}
-		
-		if (foundTemplate) return filePath2LoadFrom;
-		else return null;
+		return null;
 	}
 	
 	/**

@@ -525,10 +525,11 @@ public class JasperReportRunner implements IJasperReportRunner
 			}
 		}
 
-		// explicit check if pageOutDir exists
+		// explicit check if pageOutDir exists and is a writable directory
+		// (PAGE_OUT_DIR is a setting of the solution developer for the virtualizer swap files, it is not restricted to a configured directory)
 		String virtErrMsg = null;
 		File testDir = new File(pageOutDir);
-		if (!testDir.exists())
+		if (!testDir.isDirectory() || !testDir.canWrite())
 		{
 			virtErrMsg = "The indicated PAGE_OUT_DIR path: '" + pageOutDir + "' is not a valid path. This folder is used, when" +
 				" the VIRTUALIZER_TYPE is set to 'file' or 'swapFile' in the params of the 'runReport' api call, as a temporary" +

@@ -95,12 +95,22 @@ tools; use `./mvnw` for the full build and the tests.
 
 - **Framework:** JUnit 5 (`org.junit.jupiter`) + Mockito, in `src/test/java`, in the **same package**
   as the class under test (so package-private members are reachable). Class names end in `Test`.
-- **Existing tests:** `JSArgumentsUnwrapTest`, `DatasetDataSourceTest`, `JasperReportsUtilTest`,
-  `ConstantsTest`. Pure-logic classes and the data sources are the easy targets; Servoy access
-  objects (`IClientPluginAccess`, `IFoundSet`, `IDataSet`) are mocked with Mockito.
-- **Not unit-testable without a Servoy runtime:** `JasperReportsServer`, `JasperReportsPlugin`,
-  `JasperReportsProvider` (most of it) and the Swing bean. Cover those with focused extractions
-  or manual runs of the sample reports in `packages/`.
+- **Test support:** `TestSupport` builds a small report design in code (TITLE parameter, name/amount
+  fields), writes it as `.jrxml`, provides a mocked `IDataSet`, CSV/XML data, and a real
+  `JasperReportsServer` wired to a mocked `IServerAccess` with a `@TempDir` reports directory.
+- **Existing tests:** `ReportPathsTest` and `JasperReportsServerSecurityTest` (path containment, one
+  test per CodeQL path-injection case), `JasperReportsServerReportTest` (compile/load/list/fill on the
+  server), `JasperReportRunnerTest` (fill from dataset/CSV/XML/foundset, every OUTPUT_FORMAT,
+  virtualizers, exporter parameters), `JasperReportsProviderTest` (scripting API for headless,
+  smart and NG client), plus the small `JSArgumentsUnwrapTest`, `DatasetDataSourceTest`,
+  `JasperReportsUtilTest`, `ConstantsTest`.
+- **Not unit-testable:** the Swing viewer/bean/printing (`CustomizedJasperViewer`, `JasperReportsPrinter`,
+  `bean/*`) and anything that calls `ApplicationServerRegistry.get()` (it blocks without a running
+  Servoy server, for instance `getReportDirectory()` when `directory.jasper.report` is not set).
+  Surefire has a 60 s default JUnit timeout so such a test fails instead of hanging the build.
+- **Path security:** every client supplied file or directory name goes through `ReportPaths.resolveInside`
+  (canonical, per path segment). New server methods that touch files must use it and get a test in
+  `JasperReportsServerSecurityTest`.
 - **Commands:** `./mvnw -B test`; single class: `-Dtest=ClassName -Djacoco.skip=true`.
 - **Coverage:** CI uploads `target/site/jacoco/jacoco.xml` to the combined Servoy coverage job on
   Jenkins (master only). New code should come with tests so the coverage does not drop.
