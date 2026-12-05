@@ -416,7 +416,8 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 					File f = new File(repDir);
 					if (!f.exists())
 					{
-						f.createNewFile();	
+						// the reports directory is a directory (this used to create an empty file)
+						f.mkdirs();
 					}
 				}
 			}
@@ -426,6 +427,8 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 				return null;
 			}
 		}
+		// no setting and no application server directory
+		if (repDir == null) return null;
 		//safety
 		return absolutePathFormatting(repDir);
 	}

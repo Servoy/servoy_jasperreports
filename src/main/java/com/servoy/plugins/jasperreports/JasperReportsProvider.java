@@ -1404,55 +1404,13 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 */
 	private static int getInsertPage(JasperPrint jasperPrint)
 	{
-		if (jasperPrint != null)
+		if (jasperPrint != null && jasperPrint.getPages() != null)
 		{
 			List<JRPrintPage> pages = jasperPrint.getPages();
-			if (pages != null && pages.size() > 0)
+			// the search starts at the second page, the first page is never the insert page
+			for (int k = 1; k < pages.size(); k++)
 			{
-				String key = "HIDDEN TEXT TO MARK THE INSERT PAGE";
-				JRPrintPage page = null;
-				JRPrintElement element = null;
-				int i = pages.size() - 1;
-				int k = 0;
-				boolean isFoundPageIndex = false;
-				for (k = 1; k <= i + 1;)
-				{
-					while (!isFoundPageIndex)
-					{
-
-						page = pages.get(k);
-						Collection<JRPrintElement> elements = page.getElements();
-
-						if (elements != null && elements.size() > 0)
-						{
-							Iterator<JRPrintElement> it = elements.iterator();
-							while (it.hasNext() && !isFoundPageIndex)
-							{
-								element = it.next();
-								if (element instanceof JRPrintText)
-								{
-									if (key.equals(JRStyledTextUtil.getInstance(DefaultJasperReportsContext.getInstance()).getTruncatedText((JRPrintText) element)))
-									{
-										isFoundPageIndex = true;
-										break;
-									}
-								}
-							}
-						}
-						k++;
-
-					}
-					if (isFoundPageIndex)
-					{
-						break;
-					}
-				}
-
-				if (isFoundPageIndex)
-				{
-					return k - 1;
-				}
-
+				if (containsText(pages.get(k), "HIDDEN TEXT TO MARK THE INSERT PAGE")) return k;
 			}
 		}
 		return -1;
@@ -1467,52 +1425,44 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 */
 	private static JasperPrint moveTableOfContents(JasperPrint jasperPrint, int insertPage)
 	{
-		if (jasperPrint != null)
+		// without an insert page there is nothing to move to
+		if (jasperPrint != null && jasperPrint.getPages() != null && insertPage >= 0)
 		{
 			List<JRPrintPage> pages = jasperPrint.getPages();
-			if (pages != null && pages.size() > 0)
+			// finding WHAT to insert: the last page that has the marker, and all pages after it
+			int found = -1;
+			for (int i = pages.size() - 1; i >= 0 && found < 0; i--)
 			{
-				// finding WHAT to insert
-				String key = "HIDDEN TEXT TO MARK THE BEGINNING OF THE TABEL OF CONTENTS";
-				JRPrintPage page = null;
-				JRPrintElement element = null;
-				int i = pages.size() - 1;
-				boolean isFound = false;
-				while (i >= 0 && !isFound)
+				if (containsText(pages.get(i), "HIDDEN TEXT TO MARK THE BEGINNING OF THE TABEL OF CONTENTS")) found = i;
+			}
+			if (found >= 0)
+			{
+				for (int j = found; j < pages.size(); j++)
 				{
-					page = pages.get(i);
-					Collection<JRPrintElement> elements = page.getElements();
-					if (elements != null && elements.size() > 0)
-					{
-						Iterator<JRPrintElement> it = elements.iterator();
-						while (it.hasNext() && !isFound)
-						{
-							element = it.next();
-							if (element instanceof JRPrintText)
-							{
-								if (key.equals(JRStyledTextUtil.getInstance(DefaultJasperReportsContext.getInstance()).getTruncatedText((JRPrintText) element)))
-								{
-									isFound = true;
-									break;
-								}
-							}
-						}
-					}
-					i--;
-				}
-
-				if (isFound)
-				{
-					for (int j = i + 1; j < pages.size(); j++)
-					{
-						jasperPrint.addPage(insertPage, jasperPrint.removePage(j));
-						insertPage++;
-					}
+					jasperPrint.addPage(insertPage, jasperPrint.removePage(j));
+					insertPage++;
 				}
 			}
 		}
 
 		return jasperPrint;
+	}
+
+	/**
+	 * @return true when one of the (top level) text elements of the page has exactly the given text
+	 */
+	private static boolean containsText(JRPrintPage page, String text)
+	{
+		Collection<JRPrintElement> elements = page.getElements();
+		if (elements == null) return false;
+		for (JRPrintElement element : elements)
+		{
+			if (element instanceof JRPrintText && text.equals(JRStyledTextUtil.getInstance(DefaultJasperReportsContext.getInstance()).getTruncatedText((JRPrintText)element)))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
