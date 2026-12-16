@@ -44,7 +44,9 @@ Servoy plugin APIs (`IClientPlugin`, `IServerPlugin`, `IScriptable`, ...) live i
 - **Maven build:** `./mvnw -B package` (Windows: `mvnw.cmd`). Compiles, runs the tests, writes the
   JaCoCo report to `target/site/jacoco/jacoco.xml` and builds the installable plugin
   `target/servoy_jasperreports.zip`. Use `-DskipTests` or `-Djacoco.skip=true` for a subset.
-- **Tests:** JUnit 5 + Mockito in `src/test/java` (same package as the class under test). Run a
+- **Tests:** JUnit 5 + Mockito in `src/test/java` (same package as the class under test; the build runs
+  every class that has `@Test` methods, whatever its name; no reflection unless nothing else reaches the
+  member, see `## Testing` in `.opencode/sdd/project-context.md`). Run a
   single class with `./mvnw -B test -Dtest=ClassName -Djacoco.skip=true`. Classes that need a real
   Servoy runtime are not unit-testable; verify those manually by installing the zip in Servoy and
   running a report from `packages/`.
@@ -132,5 +134,5 @@ follow its instructions. Always load the skill first rather than hand-rolling th
 ## 8. Spec-Driven Development
 
 The `/sdd <JIRA-KEY>` command (`.opencode/commands/sdd.md`) runs the SDD pipeline with the
-`sdd-java-eclipse` skill. Its project context is `.opencode/sdd/project-context.md`; keep that
+`sdd-java-plain` skill (plain Java / Maven). Its project context is `.opencode/sdd/project-context.md`; keep that
 file current when the build, structure or conventions change.

@@ -104,7 +104,19 @@ tools; use `./mvnw` for the full build and the tests.
 ## Testing
 
 - **Framework:** JUnit 5 (`org.junit.jupiter`) + Mockito, in `src/test/java`, in the **same package**
-  as the class under test (so package-private members are reachable). Class names end in `Test`.
+  as the class under test (so package-private members are reachable). Name a test class after its class
+  with the suffix `Test` (convention).
+- **How the build finds a test:** surefire hands every class to JUnit (`<include>**/*.java</include>` in
+  `pom.xml`), which runs the methods that carry `@Test` / `@ParameterizedTest`; the class name selects
+  nothing. Do not add includes or excludes to the surefire configuration for a test. Helpers
+  (`TestSupport`, `ServingClient`) carry no test annotation.
+- **Reflection only as the last resort** (the SDD skill has the full rules): test through the public API,
+  or make the member package-private (visibility only, with a comment) and call it from the test. Example:
+  `JasperReportsProvider.getInsertPage` and `moveTableOfContents` are package-private for
+  `JasperReportsProviderOptionsTest`. Reflection stays where what the test checks IS the set of members:
+  `ConstantsTest.outputFormatValuesAreUnique` reads every public constant of `OUTPUT_FORMAT`, so a
+  constant added later is covered too (a hand-written list would not be). No tests that only check that
+  a class implements an interface or that a member exists (the compiler does that).
 - **Test support:** `TestSupport` builds a small report design in code (TITLE parameter, name/amount
   fields), writes it as `.jrxml`, provides a mocked `IDataSet`, CSV/XML data, and a real
   `JasperReportsServer` wired to a mocked `IServerAccess` with a `@TempDir` reports directory.

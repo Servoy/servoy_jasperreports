@@ -10,8 +10,6 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.servoy.j2db.scripting.IConstantsObject;
-
 /**
  * The values of these constants are part of the scripting API of the plugin (they end up in
  * solutions), so they must not change by accident.
@@ -34,16 +32,10 @@ class ConstantsTest
 	}
 
 	@Test
-	void allConstantsClassesAreConstantsObjects()
-	{
-		assertTrue(IConstantsObject.class.isAssignableFrom(INPUT_TYPE.class));
-		assertTrue(IConstantsObject.class.isAssignableFrom(OUTPUT_FORMAT.class));
-		assertTrue(IConstantsObject.class.isAssignableFrom(EXPORTER_PARAMETERS.class));
-	}
-
-	@Test
 	void outputFormatValuesAreUnique() throws IllegalAccessException
 	{
+		// Reflection on purpose: what is checked IS the set of public constants of OUTPUT_FORMAT, including the ones
+		// added later; a hand-written list of the constants would not cover a new one.
 		Set<Object> seen = new HashSet<Object>();
 		for (Field field : OUTPUT_FORMAT.class.getFields())
 		{

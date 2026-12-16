@@ -237,8 +237,13 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.4</version>
+                <version>3.6.1</version>
                 <configuration>
+                    <!-- every class is handed to JUnit, which finds the tests by their @Test annotations: the name of a class
+                         selects nothing (surefire's default includes select by name, so a test class named otherwise would not run) -->
+                    <includes>
+                        <include>**/*.java</include>
+                    </includes>
                     <systemPropertyVariables>
                         <!-- a test that blocks (for instance on ApplicationServerRegistry.get() without a server) fails instead of hanging the build -->
                         <junit.jupiter.execution.timeout.default>60 s</junit.jupiter.execution.timeout.default>

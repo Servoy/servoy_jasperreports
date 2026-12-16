@@ -1402,7 +1402,8 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 * "HIDDEN TEXT TO MARK THE INSERT PAGE"; and returning that particular page the Pages to move will be placed in the
 	 * right order beginning at this page
 	 */
-	private static int getInsertPage(JasperPrint jasperPrint)
+	// package-private (not private) so that JasperReportsProviderOptionsTest, in this package, can call it directly
+	static int getInsertPage(JasperPrint jasperPrint)
 	{
 		if (jasperPrint != null && jasperPrint.getPages() != null)
 		{
@@ -1423,7 +1424,8 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 	 * @return a resuting jasper print object with the inserted page 
 	 * @performs The Moving
 	 */
-	private static JasperPrint moveTableOfContents(JasperPrint jasperPrint, int insertPage)
+	// package-private (not private) so that JasperReportsProviderOptionsTest, in this package, can call it directly
+	static JasperPrint moveTableOfContents(JasperPrint jasperPrint, int insertPage)
 	{
 		// without an insert page there is nothing to move to
 		if (jasperPrint != null && jasperPrint.getPages() != null && insertPage >= 0)

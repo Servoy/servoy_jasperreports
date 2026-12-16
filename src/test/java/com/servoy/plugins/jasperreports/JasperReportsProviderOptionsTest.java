@@ -14,7 +14,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -176,26 +175,21 @@ class JasperReportsProviderOptionsTest
 	}
 
 	@Test
-	void tableOfContentsPagesAreMovedToTheInsertPage() throws Exception
+	void tableOfContentsPagesAreMovedToTheInsertPage()
 	{
-		Method insertPage = JasperReportsProvider.class.getDeclaredMethod("getInsertPage", JasperPrint.class);
-		Method move = JasperReportsProvider.class.getDeclaredMethod("moveTableOfContents", JasperPrint.class, int.class);
-		insertPage.setAccessible(true);
-		move.setAccessible(true);
-
 		JasperPrint print = printWithPages("cover", "intro", "HIDDEN TEXT TO MARK THE INSERT PAGE", "HIDDEN TEXT TO MARK THE BEGINNING OF THE TABEL OF CONTENTS", "toc 2");
-		int insert = ((Integer)insertPage.invoke(null, print)).intValue();
+		int insert = JasperReportsProvider.getInsertPage(print);
 		assertEquals(2, insert);
-		move.invoke(null, print, Integer.valueOf(insert));
+		JasperReportsProvider.moveTableOfContents(print, insert);
 		assertEquals("cover,intro,HIDDEN TEXT TO MARK THE BEGINNING OF THE TABEL OF CONTENTS,toc 2,HIDDEN TEXT TO MARK THE INSERT PAGE,", texts(print));
 
 		// no marker: nothing is found and nothing moves
 		JasperPrint plain = printWithPages("a", "b");
-		assertEquals(Integer.valueOf(-1), insertPage.invoke(null, plain));
-		assertSame(plain, move.invoke(null, plain, Integer.valueOf(-1)));
+		assertEquals(-1, JasperReportsProvider.getInsertPage(plain));
+		assertSame(plain, JasperReportsProvider.moveTableOfContents(plain, -1));
 		assertEquals("a,b,", texts(plain));
-		assertEquals(Integer.valueOf(-1), insertPage.invoke(null, (Object)null));
-		assertEquals(null, move.invoke(null, null, Integer.valueOf(0)));
+		assertEquals(-1, JasperReportsProvider.getInsertPage(null));
+		assertEquals(null, JasperReportsProvider.moveTableOfContents(null, 0));
 	}
 
 	@Test
