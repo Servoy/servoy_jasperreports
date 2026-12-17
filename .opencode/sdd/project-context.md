@@ -5,6 +5,10 @@ compile, fill, export and preview JasperReports reports. It is an Eclipse Java p
 with **Maven** (`pom.xml`, Maven wrapper) into an installable Servoy plugin zip. It is NOT an OSGi
 bundle (no MANIFEST/Require-Bundle, no Tycho).
 
+## SDD variant
+
+This repo uses the **sdd-java-plain-next** shared skill (plain Java / Maven pipeline, current Java test rules).
+
 ## Technology stack
 
 | Aspect | Value |

@@ -134,5 +134,5 @@ follow its instructions. Always load the skill first rather than hand-rolling th
 ## 8. Spec-Driven Development
 
 The `/sdd <JIRA-KEY>` command (`.opencode/commands/sdd.md`) runs the SDD pipeline with the
-`sdd-java-plain` skill (plain Java / Maven). Its project context is `.opencode/sdd/project-context.md`; keep that
+`sdd-java-plain-next` skill (plain Java / Maven, current Java test rules). Its project context is `.opencode/sdd/project-context.md`; keep that
 file current when the build, structure or conventions change.
