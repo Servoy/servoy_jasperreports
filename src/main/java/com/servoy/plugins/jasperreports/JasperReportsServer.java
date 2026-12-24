@@ -72,6 +72,7 @@ import com.servoy.j2db.plugins.IServerPlugin;
 import com.servoy.j2db.plugins.PluginException;
 import com.servoy.j2db.preference.PreferencePanel;
 import com.servoy.j2db.server.shared.ApplicationServerRegistry;
+import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 import com.servoy.j2db.util.Debug;
 import com.servoy.j2db.util.Utils;
 
@@ -395,6 +396,10 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 		return adjustFile(dir.getPath());
 	}
 	
+	IApplicationServerSingleton getApplicationServer() {
+		return ApplicationServerRegistry.get();
+	}
+
 	/**
 	 * Getting the plugin's reports directory which has been set from the AdminServer page.
 	 * 
@@ -408,7 +413,7 @@ public class JasperReportsServer implements IJasperReportsService, IServerPlugin
 			Debug.log("Report directory has not being set. Default location will be now set to /application_server/server/reports");
 			try
 			{
-				String appServerDir = adjustFile(ApplicationServerRegistry.get().getServoyApplicationServerDirectory());
+				String appServerDir = adjustFile(getApplicationServer().getServoyApplicationServerDirectory());
 				if (appServerDir != null)
 				{
 					repDir = absolutePathFormatting(appServerDir + (appServerDir.endsWith("/") ? "" : (appServerDir.endsWith("\\") ? "" : "/" )) + "server/reports");

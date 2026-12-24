@@ -75,8 +75,8 @@ public class JasperReportsProvider implements IScriptable, IReturnedTypesProvide
 {
 	private final JasperReportsPlugin plugin;
 
-	protected static ThreadLocal<IJasperReportsService> jasperReportsLocalService = new ThreadLocal<IJasperReportsService>();
-	protected static ThreadLocal<String> jasperReportsLocalClientID = new ThreadLocal<String>();
+	static final ThreadLocal<IJasperReportsService> jasperReportsLocalService = new ThreadLocal<IJasperReportsService>();
+	static final ThreadLocal<String> jasperReportsLocalClientID = new ThreadLocal<String>();
 
 	private String[] viewerExportFormats = null;
 	private String viewerTitle;

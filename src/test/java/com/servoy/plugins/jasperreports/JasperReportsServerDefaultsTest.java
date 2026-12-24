@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
@@ -19,7 +21,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.servoy.j2db.plugins.IServerAccess;
 import com.servoy.j2db.plugins.PluginException;
-import com.servoy.j2db.server.shared.ApplicationServerRegistry;
 import com.servoy.j2db.server.shared.IApplicationServerSingleton;
 
 /**
@@ -31,23 +32,23 @@ class JasperReportsServerDefaultsTest
 	Path tmp;
 
 	/**
-	 * The application server singleton can be set only once per JVM; its directory is read from this field.
+	 * A server plugin without a reports directory setting, on an application server in the given directory.
 	 */
-	private static volatile String appServerDir;
-
-	static
+	private static JasperReportsServer serverOnApplicationServer(String appServerDir) throws Exception
 	{
-		IApplicationServerSingleton singleton = mock(IApplicationServerSingleton.class);
-		when(singleton.getServoyApplicationServerDirectory()).thenAnswer(inv -> appServerDir);
-		ApplicationServerRegistry.setApplicationServerSingleton(singleton);
+		IApplicationServerSingleton applicationServer = mock(IApplicationServerSingleton.class);
+		when(applicationServer.getServoyApplicationServerDirectory()).thenReturn(appServerDir);
+		JasperReportsServer server = spy(new JasperReportsServer());
+		doReturn(applicationServer).when(server).getApplicationServer();
+		server.initialize(TestSupport.serverAccess(null, null, true));
+		return server;
 	}
 
 	@Test
 	void defaultReportsDirectoryIsCreatedBelowTheApplicationServer() throws Exception
 	{
 		File appServer = Files.createDirectories(tmp.resolve("application_server")).toFile();
-		appServerDir = appServer.getPath();
-		JasperReportsServer server = TestSupport.server(null, null, true);
+		JasperReportsServer server = serverOnApplicationServer(appServer.getPath());
 
 		String dir = server.getReportDirectory();
 
@@ -61,8 +62,7 @@ class JasperReportsServerDefaultsTest
 	@Test
 	void noApplicationServerDirectoryGivesNoReportsDirectory() throws Exception
 	{
-		appServerDir = null;
-		JasperReportsServer server = TestSupport.server(null, null, true);
+		JasperReportsServer server = serverOnApplicationServer(null);
 		assertEquals(null, server.getReportDirectory());
 		assertThrows(java.io.FileNotFoundException.class, () -> server.getCheckedRelativeReportsPath("sub"));
 	}
