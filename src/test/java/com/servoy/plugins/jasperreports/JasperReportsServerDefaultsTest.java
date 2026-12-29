@@ -5,10 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
@@ -38,8 +36,15 @@ class JasperReportsServerDefaultsTest
 	{
 		IApplicationServerSingleton applicationServer = mock(IApplicationServerSingleton.class);
 		when(applicationServer.getServoyApplicationServerDirectory()).thenReturn(appServerDir);
-		JasperReportsServer server = spy(new JasperReportsServer());
-		doReturn(applicationServer).when(server).getApplicationServer();
+		// the application server lookup is the seam of JasperReportsServer: only that lookup is replaced
+		JasperReportsServer server = new JasperReportsServer()
+		{
+			@Override
+			IApplicationServerSingleton getApplicationServer()
+			{
+				return applicationServer;
+			}
+		};
 		server.initialize(TestSupport.serverAccess(null, null, true));
 		return server;
 	}

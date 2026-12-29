@@ -3,7 +3,6 @@ package com.servoy.plugins.jasperreports;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,10 +13,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.ListResourceBundle;
 import java.util.Locale;
 import java.util.Map;
@@ -28,13 +31,11 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 
 import com.servoy.j2db.dataprocessing.IDatabaseManager;
+import com.servoy.j2db.plugins.IAllWebClientPluginAccess;
 import com.servoy.j2db.plugins.IClientPluginAccess;
 import com.servoy.j2db.plugins.IPluginManager;
 import com.servoy.j2db.plugins.IServerAccess;
 
-import net.sf.jasperreports.engine.JasperPrint;
-import net.sf.jasperreports.engine.base.JRBasePrintPage;
-import net.sf.jasperreports.engine.base.JRBasePrintText;
 
 /**
  * Output options, serving the result to the NG client, database reports, moving the table of contents and the
@@ -107,7 +108,7 @@ class JasperReportsProviderOptionsTest
 	@Test
 	void ngClientServesTheResultToTheBrowser() throws Exception
 	{
-		ServingClient client = configure(mock(ServingClient.class), IClientPluginAccess.NG_CLIENT, server);
+		IAllWebClientPluginAccess client = configure(mock(IAllWebClientPluginAccess.class), IClientPluginAccess.NG_CLIENT, server);
 		when(client.serveResource(anyString(), any(byte[].class), anyString())).thenReturn("/resources/report.pdf");
 		JasperReportsProvider ng = provider(client);
 
@@ -146,50 +147,46 @@ class JasperReportsProviderOptionsTest
 		assertTrue(printed.isFile());
 	}
 
-	@Test
-	void moveTableOfContentsOnARun() throws Exception
-	{
-		byte[] bytes = headless().js_runReport(INPUT_TYPE.CSV, TestSupport.CSV, ",", TestSupport.REPORT, new File(out, "toc.pdf").getPath(), OUTPUT_FORMAT.PDF, params(), null, Boolean.TRUE);
-		assertTrue(TestSupport.startsWith(bytes, "%PDF"));
-	}
+	private static final String INSERT_MARKER = "HIDDEN TEXT TO MARK THE INSERT PAGE";
 
-	private static JasperPrint printWithPages(String... texts)
+	private static final String TOC_MARKER = "HIDDEN TEXT TO MARK THE BEGINNING OF THE TABEL OF CONTENTS";
+
+	/**
+	 * Runs a report that prints each row on a page of its own, exported as CSV, and returns the printed texts in
+	 * page order.
+	 */
+	private List<String> runPaged(Boolean moveTableOfContent, String... rows) throws Exception
 	{
-		JasperPrint print = new JasperPrint();
-		for (String text : texts)
+		TestSupport.writeJrxml(reports, "paged.jrxml", TestSupport.onePagePerRowDesign());
+		StringBuilder data = new StringBuilder("name\n");
+		for (String row : rows)
 		{
-			JRBasePrintPage page = new JRBasePrintPage();
-			JRBasePrintText element = new JRBasePrintText(print.getDefaultStyleProvider());
-			element.setText(text);
-			page.addElement(element);
-			print.addPage(page);
+			data.append(row).append('\n');
 		}
-		return print;
-	}
-
-	private static String texts(JasperPrint print)
-	{
-		StringBuilder sb = new StringBuilder();
-		print.getPages().forEach(p -> sb.append(((JRBasePrintText)p.getElements().get(0)).getFullText()).append(','));
-		return sb.toString();
+		byte[] bytes = headless().js_runReport(INPUT_TYPE.CSV, data.toString(), ",", "paged.jrxml", new File(out, "paged.csv").getPath(), OUTPUT_FORMAT.CSV, params(), null, moveTableOfContent);
+		List<String> texts = new ArrayList<String>();
+		for (String line : new String(bytes, StandardCharsets.UTF_8).split("\\R"))
+		{
+			if (!line.trim().isEmpty()) texts.add(line.trim().replace("\"", ""));
+		}
+		return texts;
 	}
 
 	@Test
-	void tableOfContentsPagesAreMovedToTheInsertPage()
+	void tableOfContentsPagesAreMovedToTheInsertPage() throws Exception
 	{
-		JasperPrint print = printWithPages("cover", "intro", "HIDDEN TEXT TO MARK THE INSERT PAGE", "HIDDEN TEXT TO MARK THE BEGINNING OF THE TABEL OF CONTENTS", "toc 2");
-		int insert = JasperReportsProvider.getInsertPage(print);
-		assertEquals(2, insert);
-		JasperReportsProvider.moveTableOfContents(print, insert);
-		assertEquals("cover,intro,HIDDEN TEXT TO MARK THE BEGINNING OF THE TABEL OF CONTENTS,toc 2,HIDDEN TEXT TO MARK THE INSERT PAGE,", texts(print));
+		String[] rows = { "cover", "intro", INSERT_MARKER, TOC_MARKER, "toc2" };
+		// without the option the pages stay in the order of the data
+		assertEquals(Arrays.asList(rows), runPaged(Boolean.FALSE, rows));
+		// with the option the table of contents pages (from its marker to the end) go to the insert page
+		assertEquals(Arrays.asList("cover", "intro", TOC_MARKER, "toc2", INSERT_MARKER), runPaged(Boolean.TRUE, rows));
+	}
 
-		// no marker: nothing is found and nothing moves
-		JasperPrint plain = printWithPages("a", "b");
-		assertEquals(-1, JasperReportsProvider.getInsertPage(plain));
-		assertSame(plain, JasperReportsProvider.moveTableOfContents(plain, -1));
-		assertEquals("a,b,", texts(plain));
-		assertEquals(-1, JasperReportsProvider.getInsertPage(null));
-		assertEquals(null, JasperReportsProvider.moveTableOfContents(null, 0));
+	@Test
+	void withoutMarkersNothingIsMoved() throws Exception
+	{
+		String[] rows = { "a", "b", "c" };
+		assertEquals(Arrays.asList(rows), runPaged(Boolean.TRUE, rows));
 	}
 
 	@Test

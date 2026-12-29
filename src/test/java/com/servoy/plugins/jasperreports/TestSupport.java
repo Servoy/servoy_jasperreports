@@ -103,6 +103,41 @@ final class TestSupport
 		return design;
 	}
 
+	/**
+	 * A report that prints the name field of each row on a page of its own.
+	 */
+	static JasperDesign onePagePerRowDesign() throws JRException
+	{
+		JasperDesign design = new JasperDesign();
+		design.setName("paged");
+		design.setLanguage("java");
+		design.setPageWidth(200);
+		design.setPageHeight(50);
+		design.setColumnWidth(200);
+		design.setTopMargin(0);
+		design.setBottomMargin(0);
+		design.setLeftMargin(0);
+		design.setRightMargin(0);
+
+		JRDesignField name = new JRDesignField();
+		name.setName("name");
+		name.setDescription("name");
+		name.setValueClass(String.class);
+		design.addField(name);
+
+		JRDesignBand detail = new JRDesignBand();
+		detail.setHeight(50);
+		JRDesignTextField nameText = new JRDesignTextField();
+		nameText.setX(0);
+		nameText.setY(0);
+		nameText.setWidth(200);
+		nameText.setHeight(50);
+		nameText.setExpression(new JRDesignExpression("$F{name}"));
+		detail.addElement(nameText);
+		((JRDesignSection)design.getDetailSection()).addBand(detail);
+		return design;
+	}
+
 	static JasperReport compiledReport() throws JRException
 	{
 		return JasperCompileManager.compileReport(simpleDesign());
@@ -110,9 +145,14 @@ final class TestSupport
 
 	static File writeJrxml(File dir, String fileName) throws JRException
 	{
+		return writeJrxml(dir, fileName, simpleDesign());
+	}
+
+	static File writeJrxml(File dir, String fileName, JasperDesign design) throws JRException
+	{
 		File file = new File(dir, fileName);
 		file.getParentFile().mkdirs();
-		JRXmlWriter.writeReport(simpleDesign(), file.getPath(), "UTF-8");
+		JRXmlWriter.writeReport(design, file.getPath(), "UTF-8");
 		return file;
 	}
 

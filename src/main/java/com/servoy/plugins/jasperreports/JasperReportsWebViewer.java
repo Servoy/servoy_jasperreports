@@ -28,10 +28,10 @@
  */
 package com.servoy.plugins.jasperreports;
 
-import java.lang.reflect.Method;
 import java.util.Calendar;
 import java.util.TimeZone;
 
+import com.servoy.j2db.plugins.IAllWebClientPluginAccess;
 import com.servoy.j2db.plugins.IClientPluginAccess;
 import com.servoy.j2db.util.Debug;
 
@@ -56,16 +56,16 @@ public class JasperReportsWebViewer {
 	public static final String MIME_TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 	
 	public static void show(IClientPluginAccess application, byte[] jsp, String file, String ext, String mimeType) {
-		try
+		if (application instanceof IAllWebClientPluginAccess)
 		{
-			Method mServeResource = application.getClass().getMethod("serveResource", String.class, byte[].class, String.class);
-			String url = (String)mServeResource.invoke(application, getFixedFileName(file, ext), jsp, mimeType);
-			Method mShowURL = application.getClass().getMethod("showURL", String.class, String.class, String.class, int.class);
-			mShowURL.invoke(application, url, "_self", null, 0);
+			IAllWebClientPluginAccess webAccess = (IAllWebClientPluginAccess)application;
+			String url = webAccess.serveResource(getFixedFileName(file, ext), jsp, mimeType);
+			webAccess.showURL(url, "_self", null, 0);
 		}
-		catch(Exception ex)
+		else
 		{
-			Debug.error(ex);
+			// only the web clients can serve a resource to a browser
+			Debug.error(new NoSuchMethodException("serveResource/showURL are not available on " + application.getClass().getName()));
 		}
 	}
 	
