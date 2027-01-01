@@ -67,55 +67,17 @@ Servoy plugin APIs (`IClientPlugin`, `IServerPlugin`, `IScriptable`, ...) live i
 
 ---
 
-## 5. Prioritize Eclipse MCP Tools Over Standard Tools
+## 5. Eclipse MCP Tools
 
-This is an Eclipse project. Prefer the Eclipse MCP tools so the Eclipse index, builder and
-classpath stay in sync.
+Eclipse MCP tool rules (Code Mode via `execute`, studying Java with the JDT tools, `eclipse-coder` for writes, compile and quick-fix loop, `eclipse-git` usage, build/log/console, running tests, navigation): `servoy-eclipse/opencode_instructions/eclipse-tools.md`, loaded via `/install-skills`; read it if it is not in your instructions. What follows is specific to this repo.
 
-### Everything runs through Code Mode - READ THIS FIRST
-
-The Eclipse MCP servers (`eclipse-coder`, `eclipse-ide`, `eclipse-git`, `eclipse-pde`,
-`eclipse-runner`, `eclipse-context`) and the other MCP tools (`memory`, `time`) are exposed
-**only through Code Mode**. There is **no direct top-level tool** for any of them.
-
-- To call any Eclipse/MCP tool you MUST write JavaScript inside the **`execute`** tool and call it by
-  its exact catalog `path`, using bracket notation: `await tools["eclipse-coder"].replaceString({ ... })`,
-  `await tools["eclipse-ide"].getCompilationErrors({ ... })`, `await tools["eclipse-git"].gitStatus({ ... })`.
-- **NEVER** call these as plain tools (e.g. `eclipse-coder_replaceString`) or with other namespaces
-  (`tools.eclipse_ide...`). Those do not exist; fix the call by wrapping it in `execute` with the
-  bracket form instead of falling back to the built-in `edit`/`write`.
-- The catalog is **partial**. If a tool is not shown, find it with `search(...)` **inside** an
-  `execute` script, then call it by the returned `path`. Do not guess tool names.
-
-**The only tools called directly (not through Code Mode):** `read`, `grep`, `glob`, `shell`.
-
-**Java source files in the `servoy_jasperreports` Eclipse project MUST be edited through the
-`eclipse-coder` tools**, not the built-in `edit`/`write` (they write behind Eclipse's back and
-desync the editor, JDT model and undo history).
-
-- **Reading:** `tools["eclipse-ide"].readProjectResource` (plus `getSource`, `getFilteredSource`,
-  `getMethodSource`, `getClassOutline`).
-- **Writing/creating:** `tools["eclipse-coder"].createFile` or `replaceFileContent`.
-- **Editing:** `tools["eclipse-coder"].applyPatch`, `insertIntoFile`, `replaceString`,
-  `applyTextEdits`, `deleteLinesInFile`.
-- **Searching:** `tools["eclipse-ide"].fileSearch`, `fileSearchRegExp`, `findFiles`, `searchTypes`,
-  `searchMethods`, `findReferences`, `getMethodCallHierarchy`, `getTypeHierarchy`.
-- **Git:** `tools["eclipse-git"]` (`gitStatus`, `gitDiff`, `gitCommit`, ...).
-
-The built-in `edit`/`write` are acceptable only for files outside the Java source tree, such as
-`AGENTS.md`, `README.md`, `pom.xml`, `opencode.json`, `.opencode/**`, `.github/**`, `install.txt`, `upgrade.txt`.
-Do not rewrite whole source files for small changes.
+- The built-in `edit`/`write` are acceptable for files outside the Java source tree, such as `AGENTS.md`, `README.md`, `pom.xml`, `opencode.json`, `.opencode/**`, `.github/**`, `install.txt`, `upgrade.txt`.
 
 ---
 
 ## 6. Post-Modification Compilation & Quick-Fix Loop
 
-After modifying code or creating files with the Eclipse MCP tools:
-
-1. **Check for errors:** `tools["eclipse-ide"].getCompilationErrors(...)` immediately.
-2. **Review quick fixes:** look at the returned quick fixes for any error.
-3. **Apply quick fixes:** if safe, apply with `tools["eclipse-ide"].executeQuickFix` (`markerId`, `proposalIndex`).
-4. **Re-check** until the workspace is clean.
+After any code change, run the compile and quick-fix loop from the shared Eclipse MCP rules (see section 5).
 
 If you changed scripted API (a public method of `JasperReportsProvider` or a constants class), also update `src/main/java/com/servoy/plugins/jasperreports/servoy-extension.xml`.
 If you changed a dependency in `pom.xml`, check `src/main/assembly/zip.xml` (the exclude list of
